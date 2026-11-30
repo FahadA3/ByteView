@@ -4,23 +4,11 @@ from flask import Blueprint, request, jsonify, g
 
 from app.auth import require_auth, require_role
 from app.db import db
-from app.models import Patient, ToothRecord, StagedEdit, Symptom, AuditLog
-from app.utils import record_to_dict, staged_edit_to_dict
+from app.models import Patient, ToothRecord, StagedEdit, Symptom
+from app.utils import record_to_dict, staged_edit_to_dict, log_audit
 from app.encryption import encrypt
 
 bp = Blueprint('record', __name__, url_prefix='/record')
-
-
-def _log_audit(patient_id, user_id, action, description, record_id=None, edit_id=None):
-    entry = AuditLog(
-        patient_id=patient_id,
-        user_id=user_id,
-        record_id=record_id,
-        edit_id=edit_id,
-        action=action,
-        action_description=description,
-    )
-    db.session.add(entry)
 
 
 def _valid_symptom_codes(codes):
@@ -34,6 +22,7 @@ def _valid_symptom_codes(codes):
 
 @bp.route('/<int:patient_id>', methods=['GET'])
 @require_auth
+@require_role('Dentist', 'Dental Assistant')
 def get_record(patient_id):
     Patient.query.get_or_404(patient_id)
     records = (ToothRecord.query
@@ -90,7 +79,7 @@ def add_symptom(patient_id):
         if existing is not None:
             existing.change_date = datetime.utcnow()
             db.session.add(existing)
-            _log_audit(patient_id, g.user.id, 'ARCHIVE',
+            log_audit(patient_id, g.user.id, 'ARCHIVE',
                        'Archived prior tooth record', record_id=existing.record_id)
 
         encrypted_notes = encrypt(symptom_notes) if symptom_notes else None
@@ -106,7 +95,7 @@ def add_symptom(patient_id):
         db.session.add(new_record)
         db.session.flush()
         action = 'CREATE' if existing is None else 'UPDATE'
-        _log_audit(patient_id, g.user.id, action,
+        log_audit(patient_id, g.user.id, action,
                    'Created tooth record', record_id=new_record.record_id)
 
         db.session.commit()
@@ -132,7 +121,7 @@ def add_symptom(patient_id):
     )
     db.session.add(staged)
     db.session.flush()
-    _log_audit(patient_id, g.user.id, 'STAGE_EDIT',
+    log_audit(patient_id, g.user.id, 'STAGE_EDIT',
                'Staged tooth record edit', edit_id=staged.edit_id)
     db.session.commit()
     return jsonify(staged_edit_to_dict(staged)), 201
@@ -140,6 +129,7 @@ def add_symptom(patient_id):
 
 @bp.route('/<int:patient_id>/tooth/<int:tooth_number>', methods=['GET'])
 @require_auth
+@require_role('Dentist', 'Dental Assistant')
 def get_tooth(patient_id, tooth_number):
     if not (1 <= tooth_number <= 32):
         return jsonify(error='tooth_number must be 1-32'), 400
@@ -154,6 +144,7 @@ def get_tooth(patient_id, tooth_number):
 
 @bp.route('/<int:patient_id>/tooth/<int:tooth_number>/history', methods=['GET'])
 @require_auth
+@require_role('Dentist', 'Dental Assistant')
 def get_tooth_history(patient_id, tooth_number):
     if not (1 <= tooth_number <= 32):
         return jsonify(error='tooth_number must be 1-32'), 400

@@ -200,7 +200,11 @@
     </div>
 </body>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="auth.js"></script>
 <script>
+    // Only signed-in ByteView users may see this page.
+    requireLogin();
 
     /*
     document.getElementById('addPatient').oncontextmenu = function() {

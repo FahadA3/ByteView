@@ -1,4 +1,18 @@
+from app.db import db
 from app.encryption import decrypt
+from app.models import AuditLog
+
+
+def log_audit(patient_id, user_id, action, description, record_id=None, edit_id=None):
+    """Add an audit entry to the session; the caller commits it with its change."""
+    db.session.add(AuditLog(
+        patient_id=patient_id,
+        user_id=user_id,
+        record_id=record_id,
+        edit_id=edit_id,
+        action=action,
+        action_description=description,
+    ))
 
 
 def patient_to_dict(p):

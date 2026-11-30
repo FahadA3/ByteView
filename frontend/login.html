@@ -23,13 +23,25 @@
     <center>
         <img src = "byte_view_logo.png" alt = "ByteView.com" style="width:128px;">
 
-        <form>
-            Input Email: <input type="text" name="email" placeholder="Email"><br><br>
-        
-            <button type= "button" class= "confirmbtn" onclick="window.location.href='password.html';">Send Password</button>
+        <form onsubmit="next(event)">
+            Input Email: <input type="email" id="email" name="email" placeholder="Email" autocomplete="username" required><br><br>
+
+            <button type= "submit" class= "confirmbtn">Continue</button>
             <button type= "reset" class= "confirmbtn" onclick="">Clear</button>
         </form>
+        <p id="error" style="color: darkred;"></p>
     </center>
 </body>
+
+<script>
+    // Remember the email for the password step, then move on.
+    function next(event) {
+        event.preventDefault();
+        const email = document.getElementById('email').value.trim();
+        sessionStorage.setItem('loginEmail', email);
+        window.location.href = 'password.html';
+    }
+    document.getElementById('email').value = sessionStorage.getItem('loginEmail') || '';
+</script>
 
 </html>

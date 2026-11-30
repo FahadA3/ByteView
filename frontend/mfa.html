@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>ByteView</title>
+
+    <style>
+        img {
+            width: 100%;
+        }
+
+        .confirmbtn{
+            background-color: #044caa;
+            color: white;
+            font-size: 15px;
+            padding: 12px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+
+        #qr { width: 200px; background: white; padding: 8px; border-radius: 5px; }
+        #secret { font-family: monospace; word-break: break-all; }
+    </style>
+</head>
+<body style="background-color: lightgray;">
+    <center>
+        <img src = "byte_view_logo.png" alt = "ByteView.com" style="width:128px;">
+
+        <!-- First sign-in: set up an authenticator app -->
+        <div id="enrollSection" hidden>
+            <h3>Set up two-factor authentication</h3>
+            <p>Scan this code with an authenticator app (Google Authenticator, Microsoft Authenticator, 1Password, ...).</p>
+            <img id="qr" alt="Authenticator QR code">
+            <p>Can't scan it? Enter this key instead:<br><span id="secret"></span></p>
+        </div>
+
+        <!-- Later sign-ins: just ask for the code -->
+        <div id="verifySection" hidden>
+            <h3>Two-factor authentication</h3>
+            <p>Enter the 6-digit code from your authenticator app.</p>
+        </div>
+
+        <form id="codeForm" onsubmit="verify(event)" hidden>
+            Code: <input type="text" id="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6"
+                         autocomplete="one-time-code" placeholder="123456" required><br><br>
+
+            <button type= "submit" class= "confirmbtn" id="confirm">Verify</button>
+            <button type= "button" class= "confirmbtn" onclick="signOut()">Cancel</button>
+        </form>
+        <p id="error" style="color: darkred;"></p>
+    </center>
+</body>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="auth.js"></script>
+<script>
+    let factorId = null;
+
+    async function setup() {
+        try {
+            const sb = await getSupabase();
+
+            // Must be signed in (password step done) with an active ByteView account.
+            const me = await apiFetch('/auth/me');
+            if (!me.ok) { window.location.href = 'login.html'; return; }
+            if ((await me.json()).mfa_complete) { window.location.href = 'homePage.html'; return; }
+
+            const { data: factors, error } = await sb.auth.mfa.listFactors();
+            if (error) throw error;
+
+            if (factors.totp.length > 0) {
+                // Already has a verified authenticator: ask for a code.
+                factorId = factors.totp[0].id;
+                document.getElementById('verifySection').hidden = false;
+            } else {
+                // No authenticator yet: drop any half-finished setup, then enroll a new one.
+                for (const f of factors.all.filter(f => f.status === 'unverified')) {
+                    await sb.auth.mfa.unenroll({ factorId: f.id });
+                }
+                const { data, error: enrollError } = await sb.auth.mfa.enroll({ factorType: 'totp' });
+                if (enrollError) throw enrollError;
+                factorId = data.id;
+                document.getElementById('qr').src = data.totp.qr_code;
+                document.getElementById('secret').textContent = data.totp.secret;
+                document.getElementById('enrollSection').hidden = false;
+            }
+            document.getElementById('codeForm').hidden = false;
+            document.getElementById('code').focus();
+        } catch (e) {
+            showError(e.message);
+        }
+    }
+
+    async function verify(event) {
+        event.preventDefault();
+        showError('');
+        const button = document.getElementById('confirm');
+        button.disabled = true;
+        try {
+            const sb = await getSupabase();
+            const { error } = await sb.auth.mfa.challengeAndVerify({
+                factorId: factorId,
+                code: document.getElementById('code').value.trim(),
+            });
+            if (error) { showError(error.message); return; }
+            window.location.href = 'homePage.html';
+        } catch (e) {
+            showError(e.message);
+        } finally {
+            button.disabled = false;
+        }
+    }
+
+    setup();
+</script>
+
+</html>

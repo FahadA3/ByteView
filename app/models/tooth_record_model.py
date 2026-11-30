@@ -12,7 +12,8 @@ class ToothRecord(db.Model):
     user_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False)
     edit_id = db.Column(db.Integer, db.ForeignKey('staged_edits.edit_id'), unique=True, nullable=True)
     start_date = db.Column(db.DateTime, nullable=False, default=db.func.current_timestamp())
-    change_date = db.Column(db.DateTime, nullable=True, onupdate=db.func.current_timestamp())
+    # Set explicitly when a record is archived; never auto-set on UPDATE.
+    change_date = db.Column(db.DateTime, nullable=True)
 
     patient = db.relationship('Patient', backref=db.backref('tooth_records'))
     author = db.relationship('User', foreign_keys=[user_id], backref=db.backref('created_tooth_records'))

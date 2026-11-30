@@ -28,6 +28,12 @@ Stack: Python (Flask), SQLAlchemy, PostgreSQL (Supabase), Supabase Auth (MFA), F
    psql "$DATABASE_URL" -f sql/schema.sql
    ```
 
+   For a database created from an older `schema.sql`, apply the files in `sql/migrations/` in order:
+
+   ```bash
+   psql "$DATABASE_URL" -f sql/migrations/001_audit_patient_actions.sql
+   ```
+
    On Supabase the `auth.users` table already exists. For a local Postgres instance create it first:
 
    ```sql

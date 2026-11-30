@@ -129,11 +129,13 @@ CREATE TABLE audit_logs (
     timestamp TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
 -- FR-1.4: every audit entry must capture the user and
--- record-modifying actions must also reference the specific record or staged edit that changed.
-    CHECK (
+-- modifying actions must also reference what changed: a tooth record, staged edit, or patient
+-- (patient-only for registering, updating or deactivating a patient). Staging actions always need the edit.
+    CONSTRAINT audit_logs_target_check CHECK (
         (action IN ('LOGIN', 'LOGIN_FAILED', 'SEARCH', 'VIEW')) OR
-        (action IN ('CREATE', 'UPDATE', 'ARCHIVE', 'STAGE_EDIT', 'APPROVE_EDIT', 'REJECT_EDIT')
-         AND (record_id IS NOT NULL OR edit_id IS NOT NULL))
+        (action IN ('CREATE', 'UPDATE', 'ARCHIVE')
+         AND (record_id IS NOT NULL OR edit_id IS NOT NULL OR patient_id IS NOT NULL)) OR
+        (action IN ('STAGE_EDIT', 'APPROVE_EDIT', 'REJECT_EDIT') AND edit_id IS NOT NULL)
     )
 );
 

@@ -4,23 +4,11 @@ from flask import Blueprint, request, jsonify, g
 
 from app.auth import require_auth, require_role
 from app.db import db
-from app.models import Patient, ToothRecord, StagedEdit, Symptom, AuditLog
-from app.utils import record_to_dict, staged_edit_to_dict
+from app.models import Patient, ToothRecord, StagedEdit, Symptom
+from app.utils import record_to_dict, staged_edit_to_dict, log_audit
 from app.encryption import encrypt
 
 bp = Blueprint('review', __name__, url_prefix='/review')
-
-
-def _log_audit(patient_id, user_id, action, description, record_id=None, edit_id=None):
-    entry = AuditLog(
-        patient_id=patient_id,
-        user_id=user_id,
-        record_id=record_id,
-        edit_id=edit_id,
-        action=action,
-        action_description=description,
-    )
-    db.session.add(entry)
 
 
 def _valid_symptom_codes(codes):
@@ -107,7 +95,7 @@ def edit(edit_id):
 
     staged.edit_payload = payload
     db.session.add(staged)
-    _log_audit(staged.patient_id, g.user.id, 'UPDATE',
+    log_audit(staged.patient_id, g.user.id, 'UPDATE',
                'Edited staged edit', edit_id=staged.edit_id)
     db.session.commit()
     return jsonify(staged_edit_to_dict(staged))
@@ -131,7 +119,7 @@ def approve(edit_id):
     if existing is not None:
         existing.change_date = datetime.utcnow()
         db.session.add(existing)
-        _log_audit(staged.patient_id, g.user.id, 'ARCHIVE',
+        log_audit(staged.patient_id, g.user.id, 'ARCHIVE',
                    'Archived prior tooth record', record_id=existing.record_id)
 
     gum_decay = payload.get('gum_decay', None)
@@ -156,7 +144,7 @@ def approve(edit_id):
     staged.reviewed_at = datetime.utcnow()
     db.session.add(staged)
 
-    _log_audit(staged.patient_id, g.user.id, 'APPROVE_EDIT',
+    log_audit(staged.patient_id, g.user.id, 'APPROVE_EDIT',
                'Approved staged edit', record_id=new_record.record_id, edit_id=staged.edit_id)
     db.session.commit()
     return jsonify(record_to_dict(new_record)), 200
@@ -176,7 +164,7 @@ def reject(edit_id):
     staged.reviewed_by = g.user.id
     staged.reviewed_at = datetime.utcnow()
     db.session.add(staged)
-    _log_audit(staged.patient_id, g.user.id, 'REJECT_EDIT',
+    log_audit(staged.patient_id, g.user.id, 'REJECT_EDIT',
                'Rejected staged edit', edit_id=staged.edit_id)
     db.session.commit()
     return jsonify(staged_edit_to_dict(staged)), 200

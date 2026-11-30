@@ -5,14 +5,17 @@ from flask import Blueprint, request, jsonify, g
 from app.auth import require_auth, require_role
 from app.db import db
 from app.models import Patient, ToothRecord
-from app.utils import patient_to_dict, record_to_dict
+from app.utils import patient_to_dict, record_to_dict, log_audit
 from app.encryption import encrypt, hash_name
 
 bp = Blueprint('patients', __name__, url_prefix='/patients')
 
+CLINICAL_ROLES = ('Dentist', 'Dental Assistant')
+
 
 @bp.route('/search', methods=['GET'])
 @require_auth
+@require_role(*CLINICAL_ROLES)
 def search():
     query = Patient.query
     args = request.args
@@ -38,7 +41,7 @@ def search():
 
 @bp.route('/register', methods=['POST'])
 @require_auth
-@require_role('Dentist', 'Dental Assistant')
+@require_role(*CLINICAL_ROLES)
 def register():
     data = request.get_json(silent=True) or {}
     first_name = data.get('first_name')
@@ -62,12 +65,15 @@ def register():
         email=encrypt(data.get('email')) if data.get('email') else None,
     )
     db.session.add(patient)
+    db.session.flush()
+    log_audit(patient.patient_id, g.user.id, 'CREATE', 'Registered patient')
     db.session.commit()
     return jsonify(patient_to_dict(patient)), 201
 
 
 @bp.route('/<int:patient_id>', methods=['GET'])
 @require_auth
+@require_role(*CLINICAL_ROLES)
 def get_patient(patient_id):
     patient = Patient.query.get_or_404(patient_id)
     return jsonify(patient_to_dict(patient))
@@ -75,29 +81,44 @@ def get_patient(patient_id):
 
 @bp.route('/<int:patient_id>', methods=['PUT'])
 @require_auth
-@require_role('Dentist', 'Dental Assistant')
+@require_role(*CLINICAL_ROLES)
 def update_patient(patient_id):
     patient = Patient.query.get_or_404(patient_id)
     data = request.get_json(silent=True) or {}
 
+    # Activation status is Dentist-only (same rule as /deactivate).
+    if 'is_active' in data and g.user.role != 'Dentist':
+        return jsonify(error='only a Dentist can change is_active'), 403
+
+    changed = []
     if 'first_name' in data and data['first_name']:
         patient.first_name = encrypt(data['first_name'])
         patient.first_name_hash = hash_name(data['first_name'])
+        changed.append('first_name')
     if 'last_name' in data and data['last_name']:
         patient.last_name = encrypt(data['last_name'])
         patient.last_name_hash = hash_name(data['last_name'])
+        changed.append('last_name')
     if 'dob' in data and data['dob']:
         try:
             patient.dob = date.fromisoformat(data['dob'])
         except (TypeError, ValueError):
             return jsonify(error='invalid dob (expected YYYY-MM-DD)'), 400
+        changed.append('dob')
     if 'phone' in data:
         patient.phone = encrypt(data['phone']) if data['phone'] else None
+        changed.append('phone')
     if 'email' in data:
         patient.email = encrypt(data['email']) if data['email'] else None
+        changed.append('email')
     if 'is_active' in data:
         patient.is_active = bool(data['is_active'])
+        changed.append('is_active')
 
+    if changed:
+        # Field names only -- never PHI values.
+        log_audit(patient.patient_id, g.user.id, 'UPDATE',
+                  'Updated patient fields: ' + ', '.join(changed))
     db.session.commit()
     return jsonify(patient_to_dict(patient))
 
@@ -108,12 +129,14 @@ def update_patient(patient_id):
 def deactivate_patient(patient_id):
     patient = Patient.query.get_or_404(patient_id)
     patient.is_active = False
+    log_audit(patient.patient_id, g.user.id, 'ARCHIVE', 'Deactivated patient')
     db.session.commit()
     return jsonify(patient_to_dict(patient))
 
 
 @bp.route('/<int:patient_id>/history', methods=['GET'])
 @require_auth
+@require_role(*CLINICAL_ROLES)
 def view_history(patient_id):
     Patient.query.get_or_404(patient_id)
     records = (ToothRecord.query
