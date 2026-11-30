@@ -7,9 +7,21 @@ def create_app():
     load_dotenv()
     app = Flask(__name__)
 
-    db_url = os.environ['DATABASE_URL']
+    db_url = os.environ.get('DATABASE_URL')
+    if not db_url:
+        db_url = (
+            "postgresql+psycopg2://{user}:{password}@{host}:{port}/{name}".format(
+                user=os.environ.get('DB_USER', 'postgres'),
+                password=os.environ.get('DB_PASSWORD', ''),
+                host=os.environ.get('DB_HOST', 'localhost'),
+                port=os.environ.get('DB_PORT', '5432'),
+                name=os.environ.get('DB_NAME', 'postgres'),
+            )
+        )
     if db_url.startswith('postgres://'):
-        db_url = db_url.replace('postgres://', 'postgresql://', 1)
+        db_url = db_url.replace('postgres://', 'postgresql+psycopg2://', 1)
+    elif db_url.startswith('postgresql://') and '+psycopg' not in db_url:
+        db_url = db_url.replace('postgresql://', 'postgresql+psycopg2://', 1)
     app.config['SQLALCHEMY_DATABASE_URI'] = db_url
     app.config['SQLALCHEMY_ENGINE_OPTIONS'] = {'pool_pre_ping': True}
 

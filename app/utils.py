@@ -1,0 +1,49 @@
+from app.encryption import decrypt
+
+
+def patient_to_dict(p):
+    return {
+        'patient_id': p.patient_id,
+        'first_name': decrypt(p.first_name),
+        'last_name': decrypt(p.last_name),
+        'dob': p.dob.isoformat() if p.dob else None,
+        'phone': decrypt(p.phone),
+        'email': decrypt(p.email),
+        'is_active': p.is_active,
+        'created_at': p.created_at.isoformat() if p.created_at else None,
+    }
+
+
+def record_to_dict(r):
+    return {
+        'record_id': r.record_id,
+        'patient_id': r.patient_id,
+        'tooth_number': r.tooth_number,
+        'gum_decay': float(r.gum_decay) if r.gum_decay is not None else None,
+        'symptom_notes': decrypt(r.symptom_notes),
+        'symptom_codes': r.symptom_codes,
+        'user_id': r.user_id,
+        'edit_id': r.edit_id,
+        'start_date': r.start_date.isoformat() if r.start_date else None,
+        'change_date': r.change_date.isoformat() if r.change_date else None,
+        'is_current': r.is_current(),
+    }
+
+
+def staged_edit_to_dict(e):
+    payload = e.edit_payload
+    if isinstance(payload, dict):
+        payload = dict(payload)
+        if 'symptom_notes' in payload and payload['symptom_notes'] is not None:
+            payload['symptom_notes'] = decrypt(payload['symptom_notes'])
+    return {
+        'edit_id': e.edit_id,
+        'patient_id': e.patient_id,
+        'user_id': e.user_id,
+        'tooth_number': e.tooth_number,
+        'edit_payload': payload,
+        'status': e.status,
+        'reviewed_by': e.reviewed_by,
+        'reviewed_at': e.reviewed_at.isoformat() if e.reviewed_at else None,
+        'timestamp': e.timestamp.isoformat() if e.timestamp else None,
+    }

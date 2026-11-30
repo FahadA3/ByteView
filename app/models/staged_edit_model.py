@@ -1,22 +1,26 @@
-from flask_sqlalchemy import SQLAlchemy
+from sqlalchemy.dialects.postgresql import JSONB
 
-db = SQLAlchemy()
+from app.db import db
 
-class StagedEdit (db.Model):
+class StagedEdit(db.Model):
+    __tablename__ = 'staged_edits'
+
     edit_id = db.Column(db.Integer, primary_key=True)
-    patient_id = db.Column(db.Integer, db.ForeignKey('patient.patient_id'), nullable=False)
-    user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
-    tooth_number = db.Column(db.Integer, nullable=False)
-    edit_payload = db.Column(db.JSONB, nullable=False)
+    patient_id = db.Column(db.Integer, db.ForeignKey('patients.patient_id'), nullable=False)
+    user_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False)
+    tooth_number = db.Column(db.Integer, nullable=True)
+    edit_payload = db.Column(JSONB, nullable=False)
     status = db.Column(db.String(50), nullable=False, default='Staged')
-    reviewed_by = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=True)
+    reviewed_by = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=True)
     reviewed_at = db.Column(db.DateTime, nullable=True)
     timestamp = db.Column(db.DateTime, default=db.func.current_timestamp(), nullable=False)
-    patient = db.relationship('Patient', backref=db.backref('staged_edits'))
 
+    patient = db.relationship('Patient', backref=db.backref('staged_edits'))
+    author = db.relationship('User', foreign_keys=[user_id], backref=db.backref('staged_edits_created'))
+    reviewer = db.relationship('User', foreign_keys=[reviewed_by], backref=db.backref('staged_edits_reviewed'))
 
     def __repr__(self):
-        return f'<StagedEdit {self.tooth_number} for {self.patient.first_name} {self.patient.last_name}>'
+        return f'<StagedEdit {self.tooth_number} for Patient {self.patient_id}>'
 
     def is_pending(self):
         return self.status == 'Staged'

@@ -9,6 +9,7 @@ def me():
     return jsonify(
         id = g.user.id,
         username = g.user.username,
+        email = g.claims.get('email'),
         role = g.user.role,
         mfa_complete = g.claims.get('aal') == 'aal2',
     )
