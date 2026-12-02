@@ -37,6 +37,12 @@
             cursor: pointer;
         }
 
+        .confirmbtn:hover,
+        .confirmbtn:focus{
+            background-color: #046aaa;
+            cursor: pointer;
+        }
+
         /*Splits page into three columns*/
         .column {
             min-height: 97vh;
@@ -73,6 +79,30 @@
             border-radius: 5px;
         }
 
+        /*Modal (background)*/
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 1;
+            padding-top: 12px;
+            left: 0;
+            top: 0;
+            width: 100%; 
+            height: 100%; 
+            overflow: auto;
+            background-color: rgb(0,0,0);
+            background-color: rgba(0,0,0,0.4);
+        }
+
+        /*Modal Content*/
+        .modal-content {
+            background-color: #fefefe;
+            margin: auto;
+            padding: 20px;
+            border: 1px solid #888;
+            width: 40%;
+        }
+
     </style>
 
 </head>
@@ -84,58 +114,48 @@
         <!--Search Bar & Button-->
         <br><br>
         <form>
-            <p>
-                <label for="ID"> Search ID: </label>
-                <input id="ID" type="text" placeholder="ID"><br><br>
-            </p>
-            <p>
-                <label for="Name"> Search Name:</label>
-                <input id="Name" type="text" placeholder="Name"><br><br>
-            </p>
-            <button type= "button" class= "confirmbtn" onclick="searchPatients()">Search</button>
+            <label for="ID"> Search ID: </label>
+            <input id="ID" type="text" placeholder="ID"><br><br>
+            <label for="Name"> Search Name:</label>
+            <input id="Name" type="text" placeholder="Name"><br><br>
+
+            <button type= "button" class= "confirmbtn" onclick="">Search</button>
+
         </form>
         <hr>
 
         <!--Patient List-->
         <nav>
-            <ul>
-                <li>Patient 01</li>
-                <li>Patient 02</li>
-                <li>Patient 03</li>
-                <li>Patient 04</li>
-                <li>Patient 05</li>
-                <li>Patient 06</li> 
-                <li>Patient 07</li> 
-                <li>Patient 08</li>
-                <li>Patient 09</li>
-                <li>Patient 10</li>
-                <li>Patient 11</li>
-                <li>Patient 12</li>
-                <li>Patient 13</li>
-                <li>Patient 14</li>
-                <li>Patient 15</li>
-                <li>Patient 16</li> 
-                <li>Patient 17</li> 
-                <li>Patient 18</li>
-                <li>Patient 19</li>
-                <li>Patient 20</li>
-                <li>Patient 21</li>
-                <li>Patient 22</li>
-                <li>Patient 23</li>
-                <li>Patient 24</li>
-                <li>Patient 25</li>
-
-            </ul>
+            <ul id="patients"> </ul>
         </nav>
         <hr>
 
         <!--New Patient Button-->
-        <button type= "button"  class= "confirmbtn" id="addPatient" onclick="addPatient()">Add Patient</button>
+        <button type= "button" class= "confirmbtn" id="addPatient">Add Patient</button>
+    
+        <div class="modal" id="patientModal">
+            <div class="modal-content">
+                <h1>Add a patient</h1>
+                <hr>
+                <label for="fName"> First Name: </label>
+                <input id="fName" type="text"><br><br>
+                <label for="lName"> Last Name: </label>
+                <input id="lName" type="text"><br><br>
+                <label for="bDay"> Birthday: </label>
+                <input id="bDay" type="text"><br><br>
+                <label for="eMail"> E-Mail: </label>
+                <input id="eMail" type="text"><br><br>
+
+                <button type="button" class= "confirmbtn" id="closePatient">Cancel</button>
+                <button type="button" class= "confirmbtn" id="submitPatient">Add</button>
+                
+            </div>
+        </div>
     </div>
 
     <!--Center Column-->
     <div class="column center">
-        <img src = "byte_view_logo.png" alt = "ByteView.com" style="width:128px;"><br><br>
+        <img src = "byte_view_logo.png" alt = "ByteView.com" style="width:64px;"><br><br>
         <img src = "teeth/teeth.png" alt = "ByteView.com" style="width:256px;"><br><br>
         <h3>Select teeth to view details.</h3>
         <hr>
@@ -154,48 +174,32 @@
     <!--Right Column-->
     <div class="column right">
 
-        <h3 class="bubble">
+        <h3 class="bubble" id="patientSelection">
             Patient Name: ???<br>
             Patient ID: ???<br>
         </h3>
         <hr>
 
-        <h3 class="bubble">Selection: ???</h3>
+        <h3 class="bubble" id="teethSelection">Selection: ???</h3>
         <hr>
 
-        <button type= "button" class= "confirmbtn" onclick="addChange()">Add Change</button>
+        <button type= "button" class= "confirmbtn" id="addChange">Add Change</button>
         <hr>
+
+        <div class="modal" id="changeModal">
+            <div class="modal-content">
+                <h1>Add a change</h1>
+                <hr>
+
+                <button type="button" class= "confirmbtn" id="closeChange">Cancel</button>
+                <button type="button" class= "confirmbtn" id="submitChange">Add</button>
+                
+            </div>
+        </div>
 
         <h2 class="bubble">History</h2>
         <nav>
-            <ul style="height: 300px;">
-                <li>Change 1</li>
-                <li>Change 2</li>
-                <li>Change 3</li>
-                <li>Change 4</li>
-                <li>Change 5</li>
-                <li>Change 6</li> 
-                <li>Change 7</li> 
-                <li>Change 8</li>
-                <li>Change 9</li>
-                <li>Change 10</li>
-                <li>Change 11</li>
-                <li>Change 12</li>
-                <li>Change 13</li>
-                <li>Change 14</li>
-                <li>Change 15</li>
-                <li>Change 16</li> 
-                <li>Change 17</li> 
-                <li>Change 18</li>
-                <li>Change 19</li>
-                <li>Change 20</li>
-                <li>Change 21</li>
-                <li>Change 22</li>
-                <li>Change 23</li>
-                <li>Change 24</li>
-                <li>Change 25</li>
-
-            </ul>
+            <ul style="height: 300px;" id="history"> </ul>
         </nav>
     </div>
 </body>
@@ -203,13 +207,48 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="auth.js"></script>
 <script>
+    
     // Only signed-in ByteView users may see this page.
     requireLogin();
 
-    /*
-    document.getElementById('addPatient').oncontextmenu = function() {
-        alert('right click!')
-    }*/
+    //Patient Modal
+    var patientModal = document.getElementById("patientModal");
+    var patientBtn = document.getElementById("addPatient");
+    var patientClose = document.getElementById("closePatient");
+
+    patientBtn.onclick = function(){
+        patientModal.style.display = "block";
+    }
+
+    patientClose.onclick = function() {
+        patientModal.style.display = "none";
+    }
+
+    window.onclick = function(event) {
+        if (event.target == patientModal) {
+            patientModal.style.display = "none";
+        }
+    }
+
+    //Change Modal
+    var changeModal = document.getElementById("changeModal");
+    var changeBtn = document.getElementById("addChange");
+    var changeClose = document.getElementById("closeChange");
+
+    changeBtn.onclick = function(){
+        changeModal.style.display = "block";
+    }
+
+    changeClose.onclick = function() {
+        changeModal.style.display = "none";
+    }
+
+    window.onclick = function(event) {
+        if (event.target == changeModal) {
+            changeModal.style.display = "none";
+        }
+    }
+
    searchPatients = function() {
         var id = document.getElementById("ID").value;
         var name = document.getElementById("Name").value;
