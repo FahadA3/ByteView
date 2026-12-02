@@ -31,7 +31,13 @@ def create_app():
     elif db_url.startswith('postgresql://') and '+psycopg' not in db_url:
         db_url = db_url.replace('postgresql://', 'postgresql+psycopg2://', 1)
     app.config['SQLALCHEMY_DATABASE_URI'] = db_url
-    app.config['SQLALCHEMY_ENGINE_OPTIONS'] = {'pool_pre_ping': True}
+    if os.environ.get('VERCEL'):
+        # Serverless: each invocation may be frozen/killed, so don't hold
+        # connections open; let the Supabase pooler do the pooling.
+        from sqlalchemy.pool import NullPool
+        app.config['SQLALCHEMY_ENGINE_OPTIONS'] = {'poolclass': NullPool}
+    else:
+        app.config['SQLALCHEMY_ENGINE_OPTIONS'] = {'pool_pre_ping': True}
 
     db.init_app(app)
 

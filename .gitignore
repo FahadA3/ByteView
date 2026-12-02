@@ -12,3 +12,4 @@ instance/
 .webassets-cache
 .ipynb_checkpoints
 .claude/
+.vercel
