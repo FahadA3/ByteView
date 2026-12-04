@@ -1,55 +1,74 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>ByteView</title>
-
-    <style>
-        img {
-            width: 100%;
-        }
-
-        .confirmbtn{
-            background-color: #044caa;
-            color: white;
-            font-size: 15px;
-            padding: 12px;
-            border: none;
-            border-radius: 5px;
-            cursor: pointer;
-        }
-
-        #qr { width: 200px; background: white; padding: 8px; border-radius: 5px; }
-        #secret { font-family: monospace; word-break: break-all; }
-    </style>
+    <link rel="stylesheet" href="byteview.css">
+    <script src="byteview.js"></script>
 </head>
-<body style="background-color: lightgray;">
-    <center>
-        <img src = "byte_view_logo.png" alt = "ByteView.com" style="width:128px;">
+<body>
 
-        <!-- First sign-in: set up an authenticator app -->
-        <div id="enrollSection" hidden>
-            <h3>Set up two-factor authentication</h3>
-            <p>Scan this code with an authenticator app (Google Authenticator, Microsoft Authenticator, 1Password, ...).</p>
-            <img id="qr" alt="Authenticator QR code">
-            <p>Can't scan it? Enter this key instead:<br><span id="secret"></span></p>
+    <!-- "compact": tighter gaps, since this step has more to show -->
+    <main class="card compact">
+        <div class="card-top">
+            <div class="tab">ByteView</div>
+            <div class="topbar" aria-hidden="true"><span class="on"></span><span class="on"></span><span class="on"></span></div>
         </div>
 
-        <!-- Later sign-ins: just ask for the code -->
-        <div id="verifySection" hidden>
-            <h3>Two-factor authentication</h3>
-            <p>Enter the 6-digit code from your authenticator app.</p>
+        <div class="card-body">
+            <div class="stripe" aria-hidden="true"></div>
+
+            <div class="content">
+                <div class="head">
+                    <div class="logo-area">
+                        <pre id="logoAscii" class="ascii" aria-hidden="true"></pre>
+                        <img class="logo" src="byte_view_logo.png" alt="ByteView">
+                    </div>
+                    <h1>Authentication</h1>
+                    <div class="step">Step 3 of 3</div>
+                </div>
+
+                <!-- First sign-in: set up an authenticator app -->
+                <div id="enrollSection" class="section" hidden>
+                    <div class="setup">
+                        <div class="qr-frame"><img id="qr" alt="Authenticator QR code"></div>
+                        <div>
+                            <h2>Set up an authenticator app</h2>
+                            <p>Scan the code with an app like Google Authenticator, then enter the 6 digit code. Can’t scan it? Use this key: <span id="secret"></span></p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Later sign-ins: just ask for the code -->
+                <div id="verifySection" class="section" hidden>
+                    <h2>Two-factor authentication</h2>
+                    <p class="hint">Enter the 6-digit code from your authenticator app.</p>
+                </div>
+
+                <form id="codeForm" onsubmit="verify(event)" hidden>
+                    <label for="code" class="visually-hidden">6-digit code</label>
+                    <input class="field" type="text" id="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6"
+                           autocomplete="one-time-code" placeholder="123456" required>
+
+                    <div class="actions">
+                        <button type="submit" class="confirmbtn" id="confirm"><span>Verify</span></button>
+                        <button type="button" class="confirmbtn secondary" onclick="signOut()">Cancel</button>
+                    </div>
+                </form>
+                <p id="error" aria-live="polite"></p>
+            </div>
         </div>
+    </main>
 
-        <form id="codeForm" onsubmit="verify(event)" hidden>
-            Code: <input type="text" id="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6"
-                         autocomplete="one-time-code" placeholder="123456" required><br><br>
-
-            <button type= "submit" class= "confirmbtn" id="confirm">Verify</button>
-            <button type= "button" class= "confirmbtn" onclick="signOut()">Cancel</button>
-        </form>
-        <p id="error" style="color: darkred;"></p>
-    </center>
-</body>
+    <footer class="about">
+        <div class="about-frame">
+            <div class="about-inner">
+                <div class="about-name">ByteView <span>CS360</span></div>
+                <p>Data storage and visualization tool for dentistry.</p>
+            </div>
+        </div>
+    </footer>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="auth.js"></script>
@@ -113,5 +132,5 @@
 
     setup();
 </script>
-
+</body>
 </html>
