@@ -3,7 +3,8 @@
 //     <script src="byteview.js"></script>
 // It does four things:
 //   1. sets light or dark mode before the page draws (so it never flashes the wrong mode)
-//   2. adds the page backdrop: the logo color filter, the edge ASCII art and the circuit lines
+//   2. adds the page backdrop: the logo color filter and the edge ASCII art
+//      (plus circuit lines around the card on sign-in pages: <body class="bv-signin">)
 //   3. adds the light/dark switch in the top right, and remembers the choice
 //   4. draws the ASCII art (edges, and behind the logo if the page has #logoAscii)
 // See BYTEVIEW_STYLE.md for details.
@@ -75,8 +76,8 @@
 
     function addBackdrop() {
         const body = document.body;
-        // Pages without the centered card can turn the circuit lines off: <body data-traces="off">
-        const traces = body.dataset.traces === 'off' ? '' : TRACES;
+        // Circuit lines are drawn around the sign-in card, so only sign-in pages get them
+        const traces = body.classList.contains('bv-signin') ? TRACES : '';
         body.insertAdjacentHTML('afterbegin', LOGO_FILTER + EDGE_ASCII + traces);
     }
 

@@ -1,8 +1,11 @@
-/* ByteView theme
-   Shared styles for every ByteView page, in light and dark mode.
-   Colors live in the variables below: light mode is the default,
-   [data-theme="dark"] on <html> switches to dark mode (byteview.js does this).
-   See BYTEVIEW_STYLE.md for how to build a page with these styles. */
+/* ByteView theme: shared base
+   Link this on EVERY ByteView page. It gives you:
+     - the colors for light and dark mode (as --bv- variables)
+     - the fonts, page background, film grain and edge ASCII art
+     - fields, buttons, error text, the info panel and the light/dark switch
+   It sets no page layout, so it works with any layout.
+   Sign-in pages also link byteview-signin.css for the centered card.
+   See BYTEVIEW_STYLE.md for how to use it. */
 
 @import url("https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Chakra+Petch:wght@500;600&display=swap");
 
@@ -163,7 +166,7 @@
 
 
 /* ---------------------------------------------------------------
-   4. Page
+   4. Page: background, text and film grain (no layout)
    --------------------------------------------------------------- */
 
 * { box-sizing: border-box; }
@@ -171,12 +174,6 @@
 body {
     margin: 0;
     min-height: 100vh;
-    display: grid;
-    grid-template-rows: 1fr auto;   /* card in the middle, info panel below */
-    justify-items: center;
-    align-items: center;
-    gap: 32px;
-    padding: 40px 16px 48px;   /* bottom space lifts the info panel off the edge */
     background: var(--bv-page);
     color: var(--bv-text);
     font-family: "Atkinson Hyperlegible", system-ui, sans-serif;
@@ -198,7 +195,7 @@ body::after {
 
 
 /* ---------------------------------------------------------------
-   5. Backdrop: ASCII art and circuit lines (added by byteview.js)
+   5. Edge ASCII art (added by byteview.js)
    --------------------------------------------------------------- */
 
 .ascii {
@@ -225,174 +222,18 @@ body::after {
 #edgeAscii .v4 { color: var(--bv-edge-4); }
 #edgeAscii .v5 { color: var(--bv-edge-5); }
 
-/* Circuit lines running out from the card */
-.traces {
-    position: fixed;
-    left: 50%;
-    top: calc(50% - 44px);   /* lines up with the card, which sits above the info panel */
-    transform: translate(-50%, -50%);
-    width: 1600px;
-    height: 1000px;
-    pointer-events: none;
-}
-.traces path {
-    fill: none;
-    stroke: var(--bv-trace);
-    stroke-width: 1.5;
-    stroke-dasharray: 1;
-    stroke-dashoffset: 0;
-}
-.traces circle { fill: var(--bv-trace-ring-fill); stroke: var(--bv-trace); stroke-width: 1.5; }
-.traces rect   { fill: var(--bv-trace-block); }
-
-/* One load moment: the lines draw outward from the card */
-@media (prefers-reduced-motion: no-preference) {
-    .traces path {
-        stroke-dashoffset: 1;
-        animation: bv-draw 1.1s ease-out forwards;
-    }
-    .traces circle, .traces rect {
-        opacity: 0;
-        animation: bv-appear .3s ease-out 1s forwards;
-    }
-}
-@keyframes bv-draw   { to { stroke-dashoffset: 0; } }
-@keyframes bv-appear { to { opacity: 1; } }
+/* The logo, recolored with the palette (filter added by byteview.js) */
+.logo { filter: url(#paletteMap); }
 
 
 /* ---------------------------------------------------------------
-   6. Card: name tab, step bar, body
-   --------------------------------------------------------------- */
-
-.card {
-    position: relative;
-    width: min(440px, 100%);
-}
-
-.card-top {
-    display: flex;
-    align-items: flex-end;
-    height: 38px;
-}
-.tab {
-    position: relative;
-    z-index: 1;
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    height: 100%;
-    padding: 0 46px 0 16px;
-    color: var(--bv-tab-text);
-    background: var(--bv-tab-bg);
-    clip-path: polygon(0 0, calc(100% - 26px) 0, 100% 100%, 0 100%);
-    font-family: "Chakra Petch", sans-serif;
-    font-weight: 600;
-    font-size: 15px;
-}
-.tab::after {   /* stripe marks after the name */
-    content: "";
-    width: 22px;
-    height: 10px;
-    background: repeating-linear-gradient(-60deg, currentColor 0 3px, transparent 3px 7px);
-}
-.topbar {
-    flex: 1;
-    height: 22px;
-    margin-left: -26px;   /* tucks under the tab's slanted end */
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    gap: 4px;
-    padding-right: 12px;
-    background: var(--bv-bar);
-}
-/* Step squares: filled = steps reached so far, outlined = steps still to come */
-.topbar span { width: 12px; height: 12px; border: 2px solid var(--bv-squares); }
-.topbar span.on { background: var(--bv-squares); }
-
-.card-body {
-    background: var(--bv-card);
-    border: 2px solid var(--bv-card-border);
-    border-top: 0;
-}
-.stripe {   /* double line under the top bar */
-    height: 6px;
-    border-top: 2px solid var(--bv-stripe);
-    border-bottom: 1px solid var(--cyan);
-}
-
-.content {
-    padding: 0 40px 40px;
-}
-
-/* Header: logo top center with the ASCII band, then the heading */
-.head {
-    margin: 0 -40px 26px;
-    padding: 0 0 22px;
-    text-align: center;
-    border-bottom: 2px solid var(--bv-rule);
-}
-.logo-area {
-    position: relative;
-    padding: 24px 0 12px;
-}
-#logoAscii {
-    position: absolute;
-    inset: 0;
-    font-size: 14px;
-    line-height: 15px;
-    font-weight: 700;
-    text-align: center;
-}
-#logoAscii .v1 { color: var(--bv-logo-1); }
-#logoAscii .v2 { color: var(--bv-logo-2); }
-#logoAscii .v3 { color: var(--bv-logo-3); }
-#logoAscii .v4 { color: var(--bv-logo-4); }
-#logoAscii .v5 { color: var(--bv-logo-5); }
-.logo {
-    position: relative;
-    display: block;
-    width: 120px;
-    height: 120px;   /* reserve space before the image loads */
-    margin: 0 auto;
-    filter: url(#paletteMap);   /* recolors the logo with the palette (filter added by byteview.js) */
-}
-
-h1 {
-    margin: 0 0 4px;
-    font-family: "Chakra Petch", sans-serif;
-    font-weight: 600;
-    font-size: 30px;
-    line-height: 1.1;
-}
-.step {
-    font-family: "Chakra Petch", sans-serif;
-    font-weight: 500;
-    font-size: 14px;
-    color: var(--bv-step);
-}
-
-/* Tighter header and gaps, for steps with more content (logo stays the same size) */
-.card.compact .head { margin-bottom: 20px; padding-bottom: 18px; }
-.card.compact .actions { margin-top: 20px; }
-
-
-/* ---------------------------------------------------------------
-   7. Text, fields and buttons
+   6. Text, fields and buttons
    --------------------------------------------------------------- */
 
 .hint {
     margin: 0 0 24px;
     font-size: 15px;
     color: var(--bv-muted);
-}
-
-label {
-    display: block;
-    margin-bottom: 6px;
-    font-family: "Chakra Petch", sans-serif;
-    font-weight: 600;
-    font-size: 15px;
 }
 .field {
     width: 100%;
@@ -492,96 +333,12 @@ label {
 
 
 /* ---------------------------------------------------------------
-   8. Step pieces: email box (password) and authenticator setup (MFA)
-   --------------------------------------------------------------- */
-
-/* The email chosen on step 1, in a dashed box */
-.who {
-    margin: 0 0 6px;
-    padding: 8px 14px;
-    border: 1.5px dashed var(--bv-line);
-    border-radius: 6px;
-}
-.who p { margin: 0; }
-.who small {
-    display: block;
-    font-family: "Chakra Petch", sans-serif;
-    font-weight: 500;
-    font-size: 13px;
-    color: var(--bv-muted);
-}
-#emailShown {
-    display: block;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    font-weight: 700;
-    font-size: 15px;
-}
-
-/* Authenticator setup: QR code beside the instructions */
-.section h2 {
-    margin: 0 0 4px;
-    font-family: "Chakra Petch", sans-serif;
-    font-weight: 600;
-    font-size: 18px;
-}
-.setup {
-    display: flex;
-    align-items: flex-start;
-    gap: 16px;
-    margin: 0 0 20px;
-}
-.setup h2 { font-size: 16px; line-height: 1.25; }
-.setup p { margin: 0 0 4px; font-size: 13px; line-height: 1.4; color: var(--bv-muted); }
-.qr-frame {   /* chamfered frame, like the info panel */
-    flex: 0 0 auto;
-    padding: 2px;
-    background: var(--bv-line);
-    clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
-}
-#qr {
-    display: block;
-    width: 112px;
-    height: 112px;
-    padding: 6px;
-    background: var(--white);   /* QR codes need a light background to scan, in both modes */
-    clip-path: polygon(9px 0, 100% 0, 100% calc(100% - 9px), calc(100% - 9px) 100%, 0 100%, 0 9px);
-}
-#secret {
-    display: block;
-    margin-top: 4px;
-    padding: 3px 6px;
-    font-family: "Courier New", monospace;
-    font-weight: 700;
-    font-size: 13px;
-    letter-spacing: .06em;
-    word-break: break-all;
-    color: inherit;
-    background: var(--bv-field);
-    border: 1.5px solid var(--bv-line);
-    border-radius: 4px;
-}
-
-/* The 6-digit code: spaced out like a readout */
-#code {
-    font-family: "Chakra Petch", sans-serif;
-    font-weight: 600;
-    font-size: 22px;
-    letter-spacing: .5em;
-    text-align: center;
-}
-#code::placeholder { letter-spacing: .5em; }
-
-
-/* ---------------------------------------------------------------
-   9. Info panel and mode switch
+   7. Info panel and mode switch
    --------------------------------------------------------------- */
 
 /* Info panel at the bottom center: about the software */
 .about {
     position: relative;
-    align-self: end;
     width: min(520px, 100%);
     filter: drop-shadow(4px 4px 0 var(--aqua));
 }
@@ -650,19 +407,3 @@ label {
 .mode-switch:hover,
 .mode-switch:active { color: var(--bv-switch-hover-text); background: var(--bv-switch-hover-bg); }
 .mode-switch:focus-visible { outline: 3px solid var(--bv-focus); outline-offset: 2px; }
-
-
-/* ---------------------------------------------------------------
-   10. Small screens: tighter padding, smaller logo, no circuit lines
-   --------------------------------------------------------------- */
-
-@media (max-width: 760px) {
-    .traces { display: none; }
-}
-@media (max-width: 480px) {
-    .content { padding: 0 22px 30px; }
-    .head { margin: 0 -22px 22px; }
-    .logo { width: 100px; height: 100px; }
-    h1 { font-size: 26px; }
-    .setup { flex-direction: column; }
-}
