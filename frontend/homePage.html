@@ -11,9 +11,7 @@
         label { display: table-cell; }
         input { display: table-cell; }
 
-        img {
-            width: 100%;
-        }
+        img { width: 100%; }
 
         .bubble{
             text-align: center;
@@ -109,24 +107,28 @@
 <body>
     
     <!--Left Column-->
-    <div class="column left">
+    <div class="column left" id="leftColumn">
 
         <!--Search Bar & Button-->
         <br><br>
         <form>
-            <label for="ID"> Search ID: </label>
-            <input id="ID" type="text" placeholder="ID"><br><br>
-            <label for="Name"> Search Name:</label>
-            <input id="Name" type="text" placeholder="Name"><br><br>
-
-            <button type= "button" class= "confirmbtn" onclick="">Search</button>
+            <p>
+                <label for="ID"> Search ID: </label>
+                <input id="ID" type="text" placeholder="ID"><br><br>
+            </p>
+            <p>
+                <label for="Name"> Search Name:</label>
+                <input id="Name" type="text" placeholder="Name"><br><br>
+            </p>
+            
+            <button type= "button" class= "confirmbtn" onclick="searchPatients();">Search</button>
 
         </form>
         <hr>
 
         <!--Patient List-->
         <nav>
-            <ul id="patients"> </ul>
+            <ul id="displayPatients"> </ul>
         </nav>
         <hr>
 
@@ -142,21 +144,21 @@
                 <label for="lName"> Last Name: </label>
                 <input id="lName" type="text"><br><br>
                 <label for="bDay"> Birthday: </label>
-                <input id="bDay" type="text"><br><br>
+                <input id="bDay" type="text" placeholder="MM/DD/YYYY"><br><br>
                 <label for="eMail"> E-Mail: </label>
-                <input id="eMail" type="text"><br><br>
+                <input id="eMail" type="text" placeholder="email@example.com"><br><br>
 
                 <button type="button" class= "confirmbtn" id="closePatient">Cancel</button>
-                <button type="button" class= "confirmbtn" id="submitPatient">Add</button>
+                <button type="button" class= "confirmbtn" id="submitPatient" onclick="addPatient();">Add</button>
                 
             </div>
         </div>
     </div>
 
     <!--Center Column-->
-    <div class="column center">
-        <img src = "byte_view_logo.png" alt = "ByteView.com" style="width:64px;"><br><br>
-        <img src = "teeth/teeth.png" alt = "ByteView.com" style="width:256px;"><br><br>
+    <div class="column center" id="centerColumn">
+        <img src="byte_view_logo.png" alt="ByteView.com" style="width:64px;"><br><br>
+        <img src="teeth/teeth.png" id="teethImage" alt="ByteView.com" style="width:256px;"><br><br>
         <h3>Select teeth to view details.</h3>
         <hr>
 
@@ -172,7 +174,7 @@
     </div>
     
     <!--Right Column-->
-    <div class="column right">
+    <div class="column right" id="rightColumn">
 
         <h3 class="bubble" id="patientSelection">
             Patient Name: ???<br>
@@ -188,11 +190,21 @@
 
         <div class="modal" id="changeModal">
             <div class="modal-content">
-                <h1>Add a change</h1>
+                <h1>Add a Change</h1>
                 <hr>
 
+                <!--Dropdown for Symptom-->
+                <label for="addSymptom">Choose a symptom:</label>
+                <select name="symptoms" id="addSymptom">
+                    <option value="">----</option>
+                </select>
+
+                <!--Checkbox for Gum Decay-->
+                <input type="checkbox" id="decay" name="decay" value="decay">
+                <label for="decay">Tooth has decay</label><br>
+
                 <button type="button" class= "confirmbtn" id="closeChange">Cancel</button>
-                <button type="button" class= "confirmbtn" id="submitChange">Add</button>
+                <button type="button" class= "confirmbtn" id="submitChange" onclick="addChange();">Add</button>
                 
             </div>
         </div>
@@ -207,9 +219,12 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="auth.js"></script>
 <script>
-    
+
     // Only signed-in ByteView users may see this page.
     requireLogin();
+
+    //Current selecion of teeth
+    var selection = [];
 
     //Patient Modal
     var patientModal = document.getElementById("patientModal");
@@ -222,12 +237,6 @@
 
     patientClose.onclick = function() {
         patientModal.style.display = "none";
-    }
-
-    window.onclick = function(event) {
-        if (event.target == patientModal) {
-            patientModal.style.display = "none";
-        }
     }
 
     //Change Modal
@@ -246,6 +255,8 @@
     window.onclick = function(event) {
         if (event.target == changeModal) {
             changeModal.style.display = "none";
+        } else if (event.target == patientModal) {
+            patientModal.style.display = "none";
         }
     }
 
@@ -255,10 +266,52 @@
         
     }
 
+    //Change patient data to use database later
+    patients = [
+        {id: 1, first_name: "John", last_name: "Doe", birthday: "01/01/2000", email: "john.doe@example.com"},
+        {id: 2, first_name: "Jane", last_name: "Smith", birthday: "02/02/2002", email: "jane.smith@example.com"},
+        {id: 3, first_name: "Alice", last_name: "Johnson", birthday: "03/03/2003", email: "alice.johnson@example.com"}
+    ];
+
+    //Display each patient in the list of patients
+    updatePatientList = function() {
+        patientList = document.getElementById("displayPatients");
+        patientList.innerHTML = ""; //Clear the list before updating
+
+        for(var i=0; i < patients.length; i++) {
+            patientList.innerHTML += "<li>" + patients[i].first_name + " " + patients[i].last_name + "</li>";
+        }
+    }
+    updatePatientList();
+
+    //Add a new patient to the list of patients and update the patient list
     addPatient = function() {
+        patients.push({
+            id: patients.length + 1,
+            first_name: document.getElementById("fName").value,
+            last_name: document.getElementById("lName").value,
+            birthday: document.getElementById("bDay").value,
+            email: document.getElementById("eMail").value
+        });
+
+        updatePatientList();//Update the patient list to include the new patient
+        patientModal.style.display = "none"; //Close the Patient Modal after adding a new patient
     }
 
+    updateHistory = function() {
+        historyList = document.getElementById("history");
+        historyList.innerHTML = ""; //Clear the list before updating
+
+        for(var i=0; i < selection.length; i++) {
+            historyList.innerHTML += "<li>" + selection[i] + "</li>";
+        }
+    }
+
+    //Applies the changes to the selected teeth and updates the history list
     addChange = function() {
+
+        updateHistory(); //Update the history list to include the new change
+        changeModal.style.display = "none"; //Close the Change Modal after adding a new change
     }
     
 </script>
