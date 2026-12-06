@@ -103,6 +103,17 @@
 
     </style>
 
+    <!--3D mouth viewer (mouth3d.js, mouth3d.css, models/mouth.glb)-->
+    <link rel="stylesheet" href="mouth3d.css">
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+                "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
+            }
+        }
+    </script>
+
 </head>
 <body>
     
@@ -158,7 +169,8 @@
     <!--Center Column-->
     <div class="column center" id="centerColumn">
         <img src="byte_view_logo.png" alt="ByteView.com" style="width:64px;"><br><br>
-        <img src="teeth/teeth.png" id="teethImage" alt="ByteView.com" style="width:256px;"><br><br>
+        <!--3D mouth: filled in by mouth3d.js-->
+        <div id="mouthViewer"></div><br>
         <h3>Select teeth to view details.</h3>
         <hr>
 
@@ -218,6 +230,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="auth.js"></script>
+<script type="module" src="mouth3d.js"></script>
 <script>
 
     // Only signed-in ByteView users may see this page.
