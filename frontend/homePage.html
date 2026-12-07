@@ -51,14 +51,14 @@
         }
 
         .left, .right {
-            width: 30%;
+            width: 5%;
             background-color: white;
             border-radius: 15px;
             font-size: 20px;
         }
 
         .center {
-            width: 39%;
+            width: 89%;
             background-color: #F2F2F2;
             border-radius: 15px;
         }
@@ -142,7 +142,7 @@
     <!--Left Column-->
     <div class="column left" id="leftColumn">
         <!--Collapsible Side Bar-->
-        <button type="button" class="collapsible" style="text-align: right;">+</button>
+        <button type="button" class="collapsible" style="text-align: right;" id="collLeft">+</button>
         <div class="content">
         
             <!--Search Bar & Button-->
@@ -165,7 +165,7 @@
 
             <!--Patient List-->
             <nav>
-                <ul id="displayPatients"> </ul>
+                <ul id="displayPatients" style="height: 350px;"> </ul>
             </nav>
             <hr>
 
@@ -215,7 +215,7 @@
     <!--Right Column-->
     <div class="column right" id="rightColumn">
         <!--Collapsible Side Bar-->
-        <button type="button" class="collapsible" style="text-align: left;">+</button>
+        <button type="button" class="collapsible" style="text-align: left;" id="collRight">+</button>
         <div class="content">
 
             <h3 class="bubble" id="patientSelection">
@@ -273,20 +273,58 @@
     const supabaseKey = '';
     const supabase = createClient(supabaseUrl, supabaseKey);
 */
-    //Collapsable side bar for left and right columns
-    var coll = document.getElementsByClassName("collapsible");
-    var count;
 
-    for (count = 0; count < coll.length; count++) {
-        coll[count].addEventListener("click", function() {
-            this.classList.toggle("active");
-            var content = this.nextElementSibling;
-            if (content.style.display === "block") {
+    //Collapsable side bar for left and right columns
+    var collLeft = document.getElementById("collLeft");
+    var collRight = document.getElementById("collRight");
+
+    collLeft.onclick = function() {
+        var content = this.nextElementSibling;
+        if (content.style.display === "block") {
             content.style.display = "none";
+            leftColumn.style.width = "5%";
+            if(collRight.nextElementSibling.style.display === "block") {
+                centerColumn.style.width = "64%";
+
             } else {
-            content.style.display = "block";
+                centerColumn.style.width = "89%";
+
             }
-        });
+        } else {
+            content.style.display = "block";
+            leftColumn.style.width = "30%";
+            if(collRight.nextElementSibling.style.display === "block") {
+                centerColumn.style.width = "39%";
+
+            } else {
+                centerColumn.style.width = "64%";
+            }
+        }
+    }
+
+    //Collapsable side bar for right column
+    collRight.onclick = function() {
+        var content = this.nextElementSibling;
+        if (content.style.display === "block") {
+            content.style.display = "none";
+            rightColumn.style.width = "5%";
+            if(collLeft.nextElementSibling.style.display === "block") {
+                centerColumn.style.width = "64%";
+
+            } else {
+                centerColumn.style.width = "89%";
+
+            }
+        } else {
+            content.style.display = "block";
+            rightColumn.style.width = "30%";
+            if(collLeft.nextElementSibling.style.display === "block") {
+                centerColumn.style.width = "39%";
+
+            } else {
+                centerColumn.style.width = "64%";
+            }
+        }
     }
 
     //Current selecion of teeth
