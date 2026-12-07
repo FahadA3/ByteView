@@ -1,8 +1,10 @@
 <!DOCTYPE html>
-<html>
-<head></head>
+<html lang="en">
+<head>
+    <!--<meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">-->
     <title>ByteView</title>
-    
+
     <style>
 
         /*Modify form for alignment*/
@@ -59,6 +61,26 @@
             width: 39%;
             background-color: #F2F2F2;
             border-radius: 15px;
+        }
+
+        /*Collapsible for the left and right sides*/
+        .collapsible {
+            background-color: #eee;
+            color: #444;
+            cursor: pointer;
+            padding: 18px;
+            width: 100%;
+            border: none;
+            text-align: center;
+            outline: none;
+            font-size: 15px;
+        }
+
+        .content {
+            padding: 0 18px;
+            display: none;
+            overflow: hidden;
+            background-color: white;
         }
 
         /*Scroll bar for lists (Find a way to make height dynamic)*/
@@ -119,49 +141,54 @@
     
     <!--Left Column-->
     <div class="column left" id="leftColumn">
-
-        <!--Search Bar & Button-->
-        <br><br>
-        <form>
-            <p>
-                <label for="ID"> Search ID: </label>
-                <input id="ID" type="text" placeholder="ID"><br><br>
-            </p>
-            <p>
-                <label for="Name"> Search Name:</label>
-                <input id="Name" type="text" placeholder="Name"><br><br>
-            </p>
+        <!--Collapsible Side Bar-->
+        <button type="button" class="collapsible" style="text-align: right;">+</button>
+        <div class="content">
+        
+            <!--Search Bar & Button-->
+            <br><br>
+            <form>
+                <p>
+                    <label for="ID"> Search ID: </label>
+                    <input id="ID" type="text" placeholder="ID"><br><br>
+                </p>
+                <p>
+                    <label for="Name"> Search Name:</label>
+                    <input id="Name" type="text" placeholder="Name"><br><br>
+                </p>
             
-            <button type= "button" class= "confirmbtn" onclick="searchPatients();">Search</button>
+                <button type= "button" class= "confirmbtn" onclick="clearPatientSearch();">Clear</button>
+                <button type= "button" class= "confirmbtn" onclick="searchPatients();">Search</button>
 
-        </form>
-        <hr>
+            </form>
+            <hr>
 
-        <!--Patient List-->
-        <nav>
-            <ul id="displayPatients"> </ul>
-        </nav>
-        <hr>
+            <!--Patient List-->
+            <nav>
+                <ul id="displayPatients"> </ul>
+            </nav>
+            <hr>
 
-        <!--New Patient Button-->
-        <button type= "button" class= "confirmbtn" id="addPatient">Add Patient</button>
-    
-        <div class="modal" id="patientModal">
-            <div class="modal-content">
-                <h1>Add a patient</h1>
-                <hr>
-                <label for="fName"> First Name: </label>
-                <input id="fName" type="text"><br><br>
-                <label for="lName"> Last Name: </label>
-                <input id="lName" type="text"><br><br>
-                <label for="bDay"> Birthday: </label>
-                <input id="bDay" type="text" placeholder="MM/DD/YYYY"><br><br>
-                <label for="eMail"> E-Mail: </label>
-                <input id="eMail" type="text" placeholder="email@example.com"><br><br>
+            <!--New Patient Button-->
+            <button type= "button" class= "confirmbtn" id="addPatient">Add Patient</button>
+        
+            <div class="modal" id="patientModal">
+                <div class="modal-content">
+                    <h1>Add a patient</h1>
+                    <hr>
+                    <label for="fName"> First Name: </label>
+                    <input id="fName" type="text"><br><br>
+                    <label for="lName"> Last Name: </label>
+                    <input id="lName" type="text"><br><br>
+                    <label for="bDay"> Birthday: </label>
+                    <input id="bDay" type="text" placeholder="MM/DD/YYYY"><br><br>
+                    <label for="eMail"> E-Mail: </label>
+                    <input id="eMail" type="text" placeholder="email@example.com"><br><br>
 
-                <button type="button" class= "confirmbtn" id="closePatient">Cancel</button>
-                <button type="button" class= "confirmbtn" id="submitPatient" onclick="addPatient();">Add</button>
-                
+                    <button type="button" class= "confirmbtn" id="closePatient">Cancel</button>
+                    <button type="button" class= "confirmbtn" id="submitPatient" onclick="addPatient();">Add</button>
+                    
+                </div>
             </div>
         </div>
     </div>
@@ -187,44 +214,49 @@
     
     <!--Right Column-->
     <div class="column right" id="rightColumn">
+        <!--Collapsible Side Bar-->
+        <button type="button" class="collapsible" style="text-align: left;">+</button>
+        <div class="content">
 
-        <h3 class="bubble" id="patientSelection">
-            Patient Name: ???<br>
-            Patient ID: ???<br>
-        </h3>
-        <hr>
+            <h3 class="bubble" id="patientSelection">
+                Patient Name: ???<br>
+                Patient ID: ???<br>
+            </h3>
+            <hr>
 
-        <h3 class="bubble" id="teethSelection">Selection: ???</h3>
-        <hr>
+            <h3 class="bubble" id="teethSelection">Selection: ???</h3>
+            <hr>
 
-        <button type= "button" class= "confirmbtn" id="addChange">Add Change</button>
-        <hr>
+            <button type= "button" class= "confirmbtn" id="addChange">Add Change</button>
+            <hr>
 
-        <div class="modal" id="changeModal">
-            <div class="modal-content">
-                <h1>Add a Change</h1>
-                <hr>
+            <div class="modal" id="changeModal">
+                <div class="modal-content">
+                    <h1>Add a Change</h1>
+                    <hr>
 
-                <!--Dropdown for Symptom-->
-                <label for="addSymptom">Choose a symptom:</label>
-                <select name="symptoms" id="addSymptom">
-                    <option value="">----</option>
-                </select>
+                    <!--Dropdown for Symptom-->
+                    <label for="addSymptom">Choose symptom:</label>
+                    <select name="symptoms" id="addSymptom">
+                        <option value="">----</option>
+                    </select>
+                    <br><br>
+                    <!--Checkbox for Gum Decay-->
+                    <label for="decay">Tooth decay:</label>
+                    <input type="checkbox" id="decay" name="decay" value="decay">
+                    <br>
 
-                <!--Checkbox for Gum Decay-->
-                <input type="checkbox" id="decay" name="decay" value="decay">
-                <label for="decay">Tooth has decay</label><br>
-
-                <button type="button" class= "confirmbtn" id="closeChange">Cancel</button>
-                <button type="button" class= "confirmbtn" id="submitChange" onclick="addChange();">Add</button>
-                
+                    <button type="button" class= "confirmbtn" id="closeChange">Cancel</button>
+                    <button type="button" class= "confirmbtn" id="submitChange" onclick="addChange();">Add</button>
+                    
+                </div>
             </div>
-        </div>
 
-        <h2 class="bubble">History</h2>
-        <nav>
-            <ul style="height: 300px;" id="history"> </ul>
-        </nav>
+            <h2 class="bubble">History</h2>
+            <nav>
+                <ul style="height: 300px;" id="history"> </ul>
+            </nav>
+        </div>
     </div>
 </body>
 
@@ -234,7 +266,28 @@
 <script>
 
     // Only signed-in ByteView users may see this page.
-    requireLogin();
+    //requireLogin();
+    /*
+    //*Connect to Supabase*
+    const supabaseUrl = '';
+    const supabaseKey = '';
+    const supabase = createClient(supabaseUrl, supabaseKey);
+*/
+    //Collapsable side bar for left and right columns
+    var coll = document.getElementsByClassName("collapsible");
+    var count;
+
+    for (count = 0; count < coll.length; count++) {
+        coll[count].addEventListener("click", function() {
+            this.classList.toggle("active");
+            var content = this.nextElementSibling;
+            if (content.style.display === "block") {
+            content.style.display = "none";
+            } else {
+            content.style.display = "block";
+            }
+        });
+    }
 
     //Current selecion of teeth
     var selection = [];
@@ -285,6 +338,7 @@
         {id: 2, first_name: "Jane", last_name: "Smith", birthday: "02/02/2002", email: "jane.smith@example.com"},
         {id: 3, first_name: "Alice", last_name: "Johnson", birthday: "03/03/2003", email: "alice.johnson@example.com"}
     ];
+    var selectedPatient = null;
 
     //Display each patient in the list of patients
     updatePatientList = function() {
@@ -292,32 +346,76 @@
         patientList.innerHTML = ""; //Clear the list before updating
 
         for(var i=0; i < patients.length; i++) {
-            patientList.innerHTML += "<li>" + patients[i].first_name + " " + patients[i].last_name + "</li>";
+            patientList.innerHTML += "<li><a href='#' onclick='selectPatient(" + patients[i].id + ")'>" + patients[i].first_name + " " + patients[i].last_name + "</a></li>";
         }
     }
     updatePatientList();
 
+    //Search for patients based on ID and Name
+    searchPatients = function() {
+        patientList = document.getElementById("displayPatients");
+        patientList.innerHTML = ""; //Clear the list before updating
+
+        //Search parameters
+        var id = document.getElementById("ID").value;
+        var name = document.getElementById("Name").value;
+
+        //Display patients that match the search parameters
+        for(var i=0; i < patients.length; i++) {
+            if((id === "" || patients[i].id == id) && (name === "" || (patients[i].first_name + " " + patients[i].last_name).toLowerCase().includes(name.toLowerCase()))) {
+                patientList.innerHTML += "<li><a href='#' onclick='selectPatient(" + patients[i].id + ")'>" + patients[i].first_name + " " + patients[i].last_name + "</a></li>";
+            }
+        }
+        
+    }
+
+    //Clear the search parameters and update the patient list to show all patients
+    clearPatientSearch = function() {
+        document.getElementById("ID").value = "";
+        document.getElementById("Name").value = "";
+        updatePatientList();
+    }
+
     //Add a new patient to the list of patients and update the patient list
     addPatient = function() {
-        patients.push({
+        //Check if all fields are filled
+        if(document.getElementById("fName").value && document.getElementById("lName").value && document.getElementById("bDay").value && document.getElementById("eMail").value) {
+            patients.push({
             id: patients.length + 1,
             first_name: document.getElementById("fName").value,
             last_name: document.getElementById("lName").value,
             birthday: document.getElementById("bDay").value,
             email: document.getElementById("eMail").value
-        });
+            });
 
-        updatePatientList();//Update the patient list to include the new patient
-        patientModal.style.display = "none"; //Close the Patient Modal after adding a new patient
+            updatePatientList();//Update the patient list to include the new patient
+            patientModal.style.display = "none"; //Close the Patient Modal after adding a new patient
+
+            //Clear the input fields after adding a new patient
+            document.getElementById("fName").value = "";
+            document.getElementById("lName").value = "";
+            document.getElementById("bDay").value = "";
+            document.getElementById("eMail").value = "";
+        }
+    }
+
+    //Select the patient based on the patientId and update the patientSelection bubble
+    selectPatient = function(patientId) {
+        selectedPatient = patients.find(patient => patient.id == patientId);
+        if(selectedPatient) {
+            document.getElementById("patientSelection").innerHTML = "Patient Name: " + selectedPatient.first_name + " "
+                + selectedPatient.last_name + "<br>Patient ID: " + selectedPatient.id;
+        }
+        
+        updateTeeth(); //Update the teeth image based on the selected patient
     }
 
     updateHistory = function() {
         historyList = document.getElementById("history");
         historyList.innerHTML = ""; //Clear the list before updating
 
-        for(var i=0; i < selection.length; i++) {
-            historyList.innerHTML += "<li>" + selection[i] + "</li>";
-        }
+        //Display history here from the database
+        
     }
 
     //Applies the changes to the selected teeth and updates the history list
@@ -325,6 +423,11 @@
 
         updateHistory(); //Update the history list to include the new change
         changeModal.style.display = "none"; //Close the Change Modal after adding a new change
+    }
+
+    //Updates the teeth image based on the selected teeth and their changes
+    updateTeeth = function() {
+
     }
     
 </script>
