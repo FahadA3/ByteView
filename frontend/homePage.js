@@ -32,6 +32,7 @@ const STATUS_RULES = [
 const WHOLE_MOUTH_CODES = ['BADB', 'DRYM', 'JAWP'];
 
 const CLINICAL_ROLES = ['Dentist', 'Dental Assistant'];
+const PAGE_SIZE = 10;               // patients shown in the list at a time
 const PANELS_KEY = 'byteview-panels';
 const PATIENT_KEY = 'byteview-patient';
 
@@ -44,7 +45,8 @@ const state = {
     me: null,
     symptoms: new Map(),        // code -> { shorthand, formal_name, description }
     patients: [],               // everything /patients/search returned
-    shown: [],                  // the patients in the list right now
+    shown: [],                  // the patients the list is showing (all pages)
+    page: 0,                    // which page of 10 is on screen
     patient: null,
     records: [],                // current records (one per tooth, null = whole mouth)
     history: [],                // all records, old and current
@@ -238,10 +240,30 @@ async function loadPatients() {
     }
 }
 
+// Show a new list of patients, starting on the page with the open patient (or page 1).
 function showPatients(list, note) {
     state.shown = list;
-    $('patientMeta').textContent = note || `${list.length} patient${list.length === 1 ? '' : 's'}`;
-    put($('patientList'), ...list.map((p) => el('li', {},
+    state.listNote = note || null;
+    const i = state.patient ? list.findIndex((p) => p.patient_id === state.patient.patient_id) : -1;
+    state.page = i >= 0 ? Math.floor(i / PAGE_SIZE) : 0;
+    renderPatientPage();
+}
+
+// Only PAGE_SIZE rows are ever on the page, however many patients there are.
+function renderPatientPage() {
+    const list = state.shown;
+    const pages = Math.max(1, Math.ceil(list.length / PAGE_SIZE));
+    state.page = Math.min(Math.max(0, state.page), pages - 1);
+    const start = state.page * PAGE_SIZE;
+    const rows = list.slice(start, start + PAGE_SIZE);
+
+    $('patientMeta').textContent = state.listNote || `${list.length} patient${list.length === 1 ? '' : 's'}`;
+    $('patientPager').hidden = list.length <= PAGE_SIZE;
+    $('pageInfo').textContent = rows.length ? `${start + 1}–${start + rows.length} of ${list.length}` : '';
+    $('pagePrev').disabled = state.page === 0;
+    $('pageNext').disabled = state.page >= pages - 1;
+
+    put($('patientList'), ...rows.map((p) => el('li', {},
         el('button', {
             type: 'button',
             class: 'patient-row' + (p.is_active === false ? ' inactive' : ''),
@@ -286,7 +308,9 @@ async function searchPatients(event) {
 async function selectPatient(p) {
     state.patient = p;
     try { sessionStorage.setItem(PATIENT_KEY, String(p.patient_id)); } catch (e) { /* ignore */ }
-    showPatients(state.shown);
+    const i = state.shown.findIndex((x) => x.patient_id === p.patient_id);
+    if (i >= 0) state.page = Math.floor(i / PAGE_SIZE);   // e.g. a new patient on the last page
+    renderPatientPage();
     $('mouthPatient').textContent = `${fullName(p)} · ID ${p.patient_id}`;
     if (mouth) mouth.clearSelection();
     state.records = []; state.history = []; state.pending = [];
@@ -653,6 +677,8 @@ function wireUi() {
     $('searchForm').addEventListener('submit', searchPatients);
     $('searchForm').addEventListener('reset', () => setTimeout(() => showPatients(state.patients), 0));
     $('newPatientBtn').addEventListener('click', openPatientDialog);
+    $('pagePrev').addEventListener('click', () => { state.page--; renderPatientPage(); });
+    $('pageNext').addEventListener('click', () => { state.page++; renderPatientPage(); });
     $('patientForm').addEventListener('submit', savePatient);
     $('addChangeBtn').addEventListener('click', openChangeDialog);
     $('changeForm').addEventListener('submit', saveChange);

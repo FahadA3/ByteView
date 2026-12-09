@@ -55,9 +55,15 @@
                             <button type="reset" class="confirmbtn secondary">Clear</button>
                         </div>
                     </form>
+                    <button type="button" class="confirmbtn secondary block" id="newPatientBtn">New patient</button>
                     <p class="list-meta" id="patientMeta" aria-live="polite"></p>
                     <ul class="patient-list" id="patientList"></ul>
-                    <button type="button" class="confirmbtn secondary block" id="newPatientBtn">New patient</button>
+                    <!--10 patients at a time-->
+                    <nav class="pager" id="patientPager" aria-label="Patient pages" hidden>
+                        <button type="button" class="confirmbtn secondary" id="pagePrev">‹ Prev</button>
+                        <span id="pageInfo" aria-live="polite"></span>
+                        <button type="button" class="confirmbtn secondary" id="pageNext">Next ›</button>
+                    </nav>
                 </div>
             </div>
         </aside>

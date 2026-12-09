@@ -567,9 +567,11 @@ function createViewer(host) {
     });
 
     // ---- size and drawing ------------------------------------------------
+    let lastSize = '';
     function resize() {
         const w = stage.clientWidth, h = stage.clientHeight;
-        if (!w || !h) return;
+        if (!w || !h || `${w}x${h}` === lastSize) return;   // nothing to redo
+        lastSize = `${w}x${h}`;
         renderer.setSize(w, h, false);
         camera.aspect = w / h;
         camera.updateProjectionMatrix();

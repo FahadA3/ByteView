@@ -83,8 +83,10 @@ body.bv-app {
    --------------------------------------------------------------- */
 
 .workspace {
-    --left-w: 290px;
-    --right-w: 360px;
+    --left-open: 290px;          /* side column widths when open */
+    --right-open: 360px;
+    --left-w: var(--left-open);
+    --right-w: var(--right-open);
     --rail-w: 42px;
     flex: 1;
     min-height: 0;
@@ -98,7 +100,7 @@ body.bv-app {
 .workspace[data-right="closed"] { --right-w: var(--rail-w); }
 
 @media (max-width: 1250px) {
-    .workspace { --left-w: 250px; --right-w: 310px; }
+    .workspace { --left-open: 250px; --right-open: 310px; }
 }
 
 
@@ -258,7 +260,7 @@ textarea.field {
 .bv-app .actions { margin-top: 16px; }
 .bv-app .confirmbtn { height: 42px; font-size: 16px; }
 .bv-app .confirmbtn > span { padding: 0 30px 0 40px; }
-.bv-app .confirmbtn.secondary.block { display: block; margin: 14px auto 0; height: 32px; }
+.bv-app .confirmbtn.secondary.block { display: block; margin: 10px auto 0; height: 32px; }
 .bv-app .confirmbtn:disabled { opacity: .45; cursor: not-allowed; }
 
 .hint { margin: 0 0 8px; font-size: 14px; color: var(--bv-muted); }
@@ -315,6 +317,20 @@ textarea.field {
 .patient-row .meta { display: block; font-size: 12.5px; color: var(--bv-muted); }
 .patient-row.inactive { opacity: .6; }
 
+.pager {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    margin: 4px 0 0;
+    font-family: "Chakra Petch", sans-serif;
+    font-weight: 600;
+    font-size: 13px;
+}
+.pager[hidden] { display: none; }
+.bv-app .pager .confirmbtn.secondary { height: 30px; font-size: 14px; }
+.bv-app .pager .confirmbtn.secondary:disabled { opacity: .35; cursor: default; }
+
 
 /* ---------------------------------------------------------------
    6. Mouth column
@@ -326,12 +342,22 @@ textarea.field {
     gap: 10px;
     overflow: hidden;
 }
+/* The 3D window keeps the size it has with both side columns open, so
+   collapsing a column only adds room around it: the model is not resized or
+   re-drawn. 100px = workspace padding (36) + gaps (28) + borders (4) + padding (32). */
+.center-inner {
+    --stage-w: min(100%, calc(100vw - 100px - var(--left-open) - var(--right-open)));
+}
 #mouthViewer {
     flex: 1;
     min-height: 0;
+    width: var(--stage-w);
+    margin-inline: auto;
     --m3d-height: auto;          /* the stage fills the column instead */
 }
 .legend {
+    width: var(--stage-w);
+    margin-inline: auto !important;
     display: flex;
     flex-wrap: wrap;
     justify-content: center;
@@ -543,5 +569,6 @@ textarea.field {
     .workspace .panel > :not(.panel-rail) { display: flex !important; }
     .workspace .panel-top { display: flex !important; }
     .panel-inner { overflow: visible; }
+    .center-inner { --stage-w: 100%; }
     #mouthViewer { --m3d-height: 60vh; }
 }
