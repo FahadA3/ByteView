@@ -1,29 +1,36 @@
-/* ByteView 3D mouth viewer (mouth3d.js). Everything is scoped to .mouth3d so
-   it does not touch the rest of the page, and resets the page's global
-   label/input table-cell rules inside the viewer. */
+/* ByteView 3D mouth viewer (mouth3d.js). Everything is scoped to .mouth3d.
+   Colours come from the ByteView theme (byteview.css) so the viewer follows
+   light/dark mode; the fallbacks keep it usable on a page without the theme. */
 
 .mouth3d {
     display: flex;
     flex-direction: column;
     gap: 8px;
-    margin: 0 auto;
     width: 100%;
-    max-width: 720px;
+    min-height: 0;
     outline: none;
 }
 
 .mouth3d .m3d-stage {
     position: relative;
+    flex: 1 1 auto;
     width: 100%;
-    height: clamp(300px, 52vh, 620px);
-    border-radius: 15px;
-    background: radial-gradient(ellipse 70% 65% at 50% 45%, #ffffff 0%, #e9eef2 60%, #d9e0e6 100%);
+    min-height: 300px;
+    height: var(--m3d-height, clamp(300px, 52vh, 620px));
+    border: 2px solid var(--bv-card-border, #021225);
+    background: radial-gradient(ellipse 70% 65% at 50% 45%,
+                var(--m3d-bg-mid, #ffffff) 0%, var(--m3d-bg-edge, #dbe7ea) 100%);
     overflow: hidden;
     touch-action: none;
+    clip-path: polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px);
+}
+[data-theme="dark"] .mouth3d .m3d-stage {
+    --m3d-bg-mid: #163a52;
+    --m3d-bg-edge: #071a2c;
 }
 
 .mouth3d:focus-visible .m3d-stage {
-    box-shadow: 0 0 0 3px #046aaa;
+    border-color: var(--bv-focus, #25C5E9);
 }
 
 .mouth3d canvas {
@@ -40,25 +47,30 @@
     align-items: center;
     justify-content: center;
     flex-direction: column;
+    font-family: "Chakra Petch", sans-serif;
     font-size: 16px;
-    color: #33485a;
+    color: var(--bv-muted, #33485a);
     pointer-events: none;
 }
 .mouth3d .m3d-overlay[hidden] { display: none; }
-.mouth3d .m3d-overlay.m3d-error { background: #f2f2f2; }
+.mouth3d .m3d-overlay.m3d-error { background: var(--bv-card, #f2f2f2); }
 .mouth3d .m3d-fallback-img { width: 128px; margin-bottom: 8px; }
+.mouth3d.m3d-failed .m3d-bar,
+.mouth3d.m3d-failed .m3d-hint { display: none; }
 
 /* Tooltip that follows the mouse */
 .mouth3d .m3d-tip {
     position: absolute;
     top: 0;
     left: 0;
-    padding: 5px 9px;
-    border-radius: 6px;
-    background: rgba(2, 18, 37, 0.88);
-    color: #fff;
+    max-width: 320px;
+    padding: 6px 10px;
+    background: #021225eb;
+    color: #F2FFF6;
+    border-left: 3px solid var(--aqua, #25C5E9);
     font-size: 13px;
-    white-space: nowrap;
+    line-height: 1.35;
+    white-space: pre-line;
     pointer-events: none;
     z-index: 2;
 }
@@ -74,41 +86,44 @@
 }
 
 .mouth3d button {
-    font: inherit;
+    height: 32px;
+    padding: 0 12px;
+    font-family: "Chakra Petch", sans-serif;
+    font-weight: 600;
     font-size: 14px;
-    padding: 6px 12px;
-    border: 1px solid #b8c4cc;
-    border-radius: 5px;
-    background: #fff;
-    color: #021225;
+    border: 1.5px solid var(--bv-field-border, #021225);
+    background: var(--bv-field, #fff);
+    color: var(--bv-field-text, #021225);
     cursor: pointer;
+    clip-path: polygon(7px 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%, 0 7px);
 }
-.mouth3d button:hover { background: #e8f0f8; }
+.mouth3d button:hover { border-color: var(--bv-button, #238689); color: var(--bv-button, #238689); }
+.mouth3d button:focus-visible { outline: 3px solid var(--bv-focus, #25C5E9); outline-offset: 1px; }
 .mouth3d button[aria-pressed="true"] {
-    background: #044caa;
-    border-color: #044caa;
-    color: #fff;
+    background: var(--bv-button, #238689);
+    border-color: var(--bv-button, #238689);
+    color: var(--bv-card, #fff);
 }
 
 .mouth3d label {
     display: inline-flex;
     align-items: center;
     gap: 6px;
+    font-family: "Chakra Petch", sans-serif;
+    font-weight: 600;
     font-size: 14px;
-    color: #021225;
     cursor: pointer;
 }
 .mouth3d input {
     display: inline-block;
     margin: 0;
+    accent-color: var(--bv-button, #238689);
 }
 .mouth3d input[type="range"] { width: 110px; }
 
-.mouth3d.m3d-failed .m3d-bar,
-.mouth3d.m3d-failed .m3d-hint { display: none; }
-
 .mouth3d .m3d-hint {
     font-size: 12px;
-    color: #5a6b78;
+    color: var(--bv-muted, #5a6b78);
     line-height: 1.4;
+    text-align: center;
 }

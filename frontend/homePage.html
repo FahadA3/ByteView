@@ -1,132 +1,16 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <!--<meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">-->
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>ByteView</title>
 
-    <style>
-
-        /*Modify form for alignment*/
-        form  { display: table;      }
-        p     { display: table-row;  }
-        label { display: table-cell; }
-        input { display: table-cell; }
-
-        img { width: 100%; }
-
-        .bubble{
-            text-align: center;
-            background-color: #F2F2F2;
-            border-radius: 15px;
-            padding: 10px;
-            margin-left: 10px;
-            margin-right: 10px;
-            margin-top: 10px;
-            margin-bottom: 10px;
-        }
-
-        /*Confirmation Button*/
-        .confirmbtn{
-            background-color: #044caa;
-            color: white;
-            font-size: 20px;
-            padding: 12px;
-            border: none;
-            border-radius: 5px;
-            cursor: pointer;
-        }
-
-        .confirmbtn:hover,
-        .confirmbtn:focus{
-            background-color: #046aaa;
-            cursor: pointer;
-        }
-
-        /*Splits page into three columns*/
-        .column {
-            min-height: 97vh;
-            float: left;
-            text-align: center;
-        }
-
-        .left, .right {
-            width: 5%;
-            background-color: white;
-            border-radius: 15px;
-            font-size: 20px;
-        }
-
-        .center {
-            width: 89%;
-            background-color: #F2F2F2;
-            border-radius: 15px;
-        }
-
-        /*Collapsible for the left and right sides*/
-        .collapsible {
-            background-color: #eee;
-            color: #444;
-            cursor: pointer;
-            padding: 18px;
-            width: 100%;
-            border: none;
-            text-align: center;
-            outline: none;
-            font-size: 15px;
-        }
-
-        .content {
-            padding: 0 18px;
-            display: none;
-            overflow: hidden;
-            background-color: white;
-        }
-
-        /*Scroll bar for lists (Find a way to make height dynamic)*/
-        nav ul {
-            height: 400px;
-            width: 80%;
-            text-align: center;
-            margin: 0 auto;
-            font-size: 20px;
-            list-style-type: none;
-            overflow:hidden;
-            overflow-y: scroll;
-            background-color: #F2F2F2;
-            padding: 10px;
-            border: none;
-            border-radius: 5px;
-        }
-
-        /*Modal (background)*/
-        .modal {
-            display: none;
-            position: fixed;
-            z-index: 1;
-            padding-top: 12px;
-            left: 0;
-            top: 0;
-            width: 100%; 
-            height: 100%; 
-            overflow: auto;
-            background-color: rgb(0,0,0);
-            background-color: rgba(0,0,0,0.4);
-        }
-
-        /*Modal Content*/
-        .modal-content {
-            background-color: #fefefe;
-            margin: auto;
-            padding: 20px;
-            border: 1px solid #888;
-            width: 40%;
-        }
-
-    </style>
-
-    <!--3D mouth viewer (mouth3d.js, mouth3d.css, models/mouth.glb)-->
+    <!--ByteView theme (same as the sign-in pages) + main page layout + 3D mouth-->
+    <link rel="stylesheet" href="byteview.css">
+    <link rel="stylesheet" href="byteview-app.css">
     <link rel="stylesheet" href="mouth3d.css">
+    <script src="byteview.js"></script>
+
     <script type="importmap">
         {
             "imports": {
@@ -135,339 +19,187 @@
             }
         }
     </script>
-
 </head>
-<body>
-    
-    <!--Left Column-->
-    <div class="column left" id="leftColumn">
-        <!--Collapsible Side Bar-->
-        <button type="button" class="collapsible" style="text-align: right;" id="collLeft">+</button>
-        <div class="content">
-        
-            <!--Search Bar & Button-->
-            <br><br>
-            <form>
-                <p>
-                    <label for="ID"> Search ID: </label>
-                    <input id="ID" type="text" placeholder="ID"><br><br>
-                </p>
-                <p>
-                    <label for="Name"> Search Name:</label>
-                    <input id="Name" type="text" placeholder="Name"><br><br>
-                </p>
-            
-                <button type= "button" class= "confirmbtn" onclick="clearPatientSearch();">Clear</button>
-                <button type= "button" class= "confirmbtn" onclick="searchPatients();">Search</button>
+<body class="bv-app">
 
-            </form>
-            <hr>
+    <!--Top bar: name tab, signed-in user, sign out (the light/dark switch is added by byteview.js)-->
+    <header class="app-bar">
+        <div class="app-tab"><img class="logo" src="byte_view_logo.png" alt="">ByteView</div>
+        <div class="app-strip">
+            <span class="app-user" id="userInfo">Signing in…</span>
+            <button type="button" class="confirmbtn secondary" id="signOutBtn">Sign out</button>
+        </div>
+    </header>
 
-            <!--Patient List-->
-            <nav>
-                <ul id="displayPatients" style="height: 350px;"> </ul>
-            </nav>
-            <hr>
+    <main class="workspace" id="workspace">
 
-            <!--New Patient Button-->
-            <button type= "button" class= "confirmbtn" id="addPatient">Add Patient</button>
-        
-            <div class="modal" id="patientModal">
-                <div class="modal-content">
-                    <h1>Add a patient</h1>
-                    <hr>
-                    <label for="fName"> First Name: </label>
-                    <input id="fName" type="text"><br><br>
-                    <label for="lName"> Last Name: </label>
-                    <input id="lName" type="text"><br><br>
-                    <label for="bDay"> Birthday: </label>
-                    <input id="bDay" type="text" placeholder="MM/DD/YYYY"><br><br>
-                    <label for="eMail"> E-Mail: </label>
-                    <input id="eMail" type="text" placeholder="email@example.com"><br><br>
-
-                    <button type="button" class= "confirmbtn" id="closePatient">Cancel</button>
-                    <button type="button" class= "confirmbtn" id="submitPatient" onclick="addPatient();">Add</button>
-                    
+        <!--Left column: patients-->
+        <aside class="panel side" id="leftPanel" aria-label="Patients">
+            <button type="button" class="panel-rail" data-toggle="left" aria-controls="leftBody" aria-expanded="false" title="Show patients">Patients</button>
+            <div class="panel-top">
+                <h2 class="panel-tab">Patients</h2>
+                <div class="panel-bar">
+                    <button type="button" class="panel-toggle" data-toggle="left" aria-controls="leftBody" aria-expanded="true" title="Hide patients">‹</button>
                 </div>
             </div>
-        </div>
-    </div>
-
-    <!--Center Column-->
-    <div class="column center" id="centerColumn">
-        <img src="byte_view_logo.png" alt="ByteView.com" style="width:64px;"><br><br>
-        <!--3D mouth: filled in by mouth3d.js-->
-        <div id="mouthViewer"></div><br>
-        <h3>Select teeth to view details.</h3>
-        <hr>
-
-        <!--Color Code Box-->
-        <h4 style="text-align: center; background-color: lightgray; border-radius: 15px; padding: 10px;">
-            <b>Color Code:</b><br>
-            <span style="color: white;"> White:</span> Healthy<br>
-            <span style="color: blue;"> Blue:</span> Selected<br>
-            <span style="color: yellow;"> Yellow:</span> Plaque<br>
-            <span style="color: red;"> Red:</span> Damaged<br>
-            <span style="color: black;"> Black:</span> Missing<br>
-        </h4>
-    </div>
-    
-    <!--Right Column-->
-    <div class="column right" id="rightColumn">
-        <!--Collapsible Side Bar-->
-        <button type="button" class="collapsible" style="text-align: left;" id="collRight">+</button>
-        <div class="content">
-
-            <h3 class="bubble" id="patientSelection">
-                Patient Name: ???<br>
-                Patient ID: ???<br>
-            </h3>
-            <hr>
-
-            <h3 class="bubble" id="teethSelection">Selection: ???</h3>
-            <hr>
-
-            <button type= "button" class= "confirmbtn" id="addChange">Add Change</button>
-            <hr>
-
-            <div class="modal" id="changeModal">
-                <div class="modal-content">
-                    <h1>Add a Change</h1>
-                    <hr>
-
-                    <!--Dropdown for Symptom-->
-                    <label for="addSymptom">Choose symptom:</label>
-                    <select name="symptoms" id="addSymptom">
-                        <option value="">----</option>
-                    </select>
-                    <br><br>
-                    <!--Checkbox for Gum Decay-->
-                    <label for="decay">Tooth decay:</label>
-                    <input type="checkbox" id="decay" name="decay" value="decay">
-                    <br>
-
-                    <button type="button" class= "confirmbtn" id="closeChange">Cancel</button>
-                    <button type="button" class= "confirmbtn" id="submitChange" onclick="addChange();">Add</button>
-                    
+            <div class="panel-body" id="leftBody">
+                <div class="stripe" aria-hidden="true"></div>
+                <div class="panel-inner">
+                    <form id="searchForm" class="search" autocomplete="off">
+                        <label for="searchId">Patient ID</label>
+                        <input class="field compact" id="searchId" inputmode="numeric" placeholder="e.g. 12">
+                        <label for="searchName">Name</label>
+                        <input class="field compact" id="searchName" placeholder="First or last name">
+                        <div class="actions">
+                            <button type="submit" class="confirmbtn"><span>Search</span></button>
+                            <button type="reset" class="confirmbtn secondary">Clear</button>
+                        </div>
+                    </form>
+                    <p class="list-meta" id="patientMeta" aria-live="polite"></p>
+                    <ul class="patient-list" id="patientList"></ul>
+                    <button type="button" class="confirmbtn secondary block" id="newPatientBtn">New patient</button>
                 </div>
             </div>
+        </aside>
 
-            <h2 class="bubble">History</h2>
-            <nav>
-                <ul style="height: 300px;" id="history"> </ul>
-            </nav>
-        </div>
-    </div>
-</body>
+        <!--Center column: the 3D mouth-->
+        <section class="panel center" aria-label="Mouth">
+            <div class="panel-top">
+                <h2 class="panel-tab">Mouth</h2>
+                <div class="panel-bar"><span class="bar-text" id="mouthPatient">No patient selected</span></div>
+            </div>
+            <div class="panel-body center-body">
+                <div class="stripe" aria-hidden="true"></div>
+                <div class="panel-inner center-inner">
+                    <!--3D mouth: filled in by mouth3d.js-->
+                    <div id="mouthViewer"></div>
+                    <!--Colour code: filled in by homePage.js from the same colours the 3D mouth uses-->
+                    <ul class="legend" id="legend" aria-label="Colour code"></ul>
+                </div>
+            </div>
+        </section>
+
+        <!--Right column: patient, selection, history-->
+        <aside class="panel side" id="rightPanel" aria-label="Details">
+            <button type="button" class="panel-rail" data-toggle="right" aria-controls="rightBody" aria-expanded="false" title="Show details">Details</button>
+            <div class="panel-top">
+                <h2 class="panel-tab">Details</h2>
+                <div class="panel-bar">
+                    <button type="button" class="panel-toggle" data-toggle="right" aria-controls="rightBody" aria-expanded="true" title="Hide details">›</button>
+                </div>
+            </div>
+            <div class="panel-body" id="rightBody">
+                <div class="stripe" aria-hidden="true"></div>
+                <div class="panel-inner">
+                    <section class="block" id="patientCard" aria-live="polite">
+                        <h3>Patient</h3>
+                        <p class="hint">Choose a patient from the list.</p>
+                    </section>
+
+                    <section class="block">
+                        <h3>Selection</h3>
+                        <div id="selectionInfo"></div>
+                        <div class="actions">
+                            <button type="button" class="confirmbtn" id="addChangeBtn" disabled><span>Add change</span></button>
+                        </div>
+                        <p class="hint small" id="addChangeHint"></p>
+                    </section>
+
+                    <section class="block">
+                        <h3>History <span class="scope" id="historyScope"></span></h3>
+                        <ol class="history" id="historyList"></ol>
+                    </section>
+                </div>
+            </div>
+        </aside>
+    </main>
+
+    <!--Add change (symptom entry)-->
+    <dialog class="bv-dialog" id="changeDialog" aria-labelledby="changeTitle">
+        <form method="dialog" id="changeForm">
+            <div class="panel-top">
+                <h2 class="panel-tab" id="changeTitle">Add change</h2>
+                <div class="panel-bar"></div>
+            </div>
+            <div class="panel-body">
+                <div class="stripe" aria-hidden="true"></div>
+                <div class="panel-inner">
+                    <p class="target" id="changeTarget"></p>
+                    <p class="hint small" id="changeMode"></p>
+                    <div class="merge" id="mergeChoice" hidden>
+                        <label class="radio"><input type="radio" name="merge" value="add" checked> Add to each tooth’s current symptoms</label>
+                        <label class="radio"><input type="radio" name="merge" value="replace"> Replace each tooth’s symptoms</label>
+                    </div>
+
+                    <fieldset class="symptoms">
+                        <legend>Symptoms</legend>
+                        <div class="symptom-grid" id="symptomGrid"></div>
+                    </fieldset>
+
+                    <div class="two-col">
+                        <div>
+                            <label for="gumDecay">Gum decay (0–10)</label>
+                            <input class="field compact" type="number" id="gumDecay" min="0" max="10" step="0.1" placeholder="Not measured">
+                        </div>
+                        <p class="hint small">0 = healthy gum. Leave blank if not measured.</p>
+                    </div>
+
+                    <label for="notes">Notes</label>
+                    <textarea class="field" id="notes" rows="3" placeholder="Location, intensity, anything the next visit should know"></textarea>
+
+                    <!--stays visible at the bottom while the form scrolls-->
+                    <div class="dialog-foot">
+                        <p class="role-note" id="roleNote"></p>
+                        <p class="form-error" id="changeError" aria-live="polite"></p>
+                        <div class="actions">
+                            <button type="submit" class="confirmbtn" id="saveChangeBtn" value="save"><span>Save change</span></button>
+                            <button type="button" class="confirmbtn secondary" data-close>Cancel</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </form>
+    </dialog>
+
+    <!--New patient-->
+    <dialog class="bv-dialog narrow" id="patientDialog" aria-labelledby="patientTitle">
+        <form method="dialog" id="patientForm">
+            <div class="panel-top">
+                <h2 class="panel-tab" id="patientTitle">New patient</h2>
+                <div class="panel-bar"></div>
+            </div>
+            <div class="panel-body">
+                <div class="stripe" aria-hidden="true"></div>
+                <div class="panel-inner">
+                    <div class="two-col">
+                        <div>
+                            <label for="pFirst">First name</label>
+                            <input class="field compact" id="pFirst" required autocomplete="off">
+                        </div>
+                        <div>
+                            <label for="pLast">Last name</label>
+                            <input class="field compact" id="pLast" required autocomplete="off">
+                        </div>
+                    </div>
+                    <label for="pDob">Date of birth</label>
+                    <input class="field compact" type="date" id="pDob" required>
+                    <label for="pEmail">Email <span class="optional">optional</span></label>
+                    <input class="field compact" type="email" id="pEmail" autocomplete="off">
+                    <label for="pPhone">Phone <span class="optional">optional</span></label>
+                    <input class="field compact" type="tel" id="pPhone" autocomplete="off">
+                    <p class="form-error" id="patientError" aria-live="polite"></p>
+                    <div class="actions">
+                        <button type="submit" class="confirmbtn" value="save"><span>Add patient</span></button>
+                        <button type="button" class="confirmbtn secondary" data-close>Cancel</button>
+                    </div>
+                </div>
+            </div>
+        </form>
+    </dialog>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="auth.js"></script>
 <script type="module" src="mouth3d.js"></script>
-<script>
-
-    // Only signed-in ByteView users may see this page.
-    //requireLogin();
-    /*
-    //*Connect to Supabase*
-    const supabaseUrl = '';
-    const supabaseKey = '';
-    const supabase = createClient(supabaseUrl, supabaseKey);
-*/
-
-    //Collapsable side bar for left and right columns
-    var collLeft = document.getElementById("collLeft");
-    var collRight = document.getElementById("collRight");
-
-    collLeft.onclick = function() {
-        var content = this.nextElementSibling;
-        if (content.style.display === "block") {
-            content.style.display = "none";
-            leftColumn.style.width = "5%";
-            if(collRight.nextElementSibling.style.display === "block") {
-                centerColumn.style.width = "64%";
-
-            } else {
-                centerColumn.style.width = "89%";
-
-            }
-        } else {
-            content.style.display = "block";
-            leftColumn.style.width = "30%";
-            if(collRight.nextElementSibling.style.display === "block") {
-                centerColumn.style.width = "39%";
-
-            } else {
-                centerColumn.style.width = "64%";
-            }
-        }
-    }
-
-    //Collapsable side bar for right column
-    collRight.onclick = function() {
-        var content = this.nextElementSibling;
-        if (content.style.display === "block") {
-            content.style.display = "none";
-            rightColumn.style.width = "5%";
-            if(collLeft.nextElementSibling.style.display === "block") {
-                centerColumn.style.width = "64%";
-
-            } else {
-                centerColumn.style.width = "89%";
-
-            }
-        } else {
-            content.style.display = "block";
-            rightColumn.style.width = "30%";
-            if(collLeft.nextElementSibling.style.display === "block") {
-                centerColumn.style.width = "39%";
-
-            } else {
-                centerColumn.style.width = "64%";
-            }
-        }
-    }
-
-    //Current selecion of teeth
-    var selection = [];
-
-    //Patient Modal
-    var patientModal = document.getElementById("patientModal");
-    var patientBtn = document.getElementById("addPatient");
-    var patientClose = document.getElementById("closePatient");
-
-    patientBtn.onclick = function(){
-        patientModal.style.display = "block";
-    }
-
-    patientClose.onclick = function() {
-        patientModal.style.display = "none";
-    }
-
-    //Change Modal
-    var changeModal = document.getElementById("changeModal");
-    var changeBtn = document.getElementById("addChange");
-    var changeClose = document.getElementById("closeChange");
-
-    changeBtn.onclick = function(){
-        changeModal.style.display = "block";
-    }
-
-    changeClose.onclick = function() {
-        changeModal.style.display = "none";
-    }
-
-    window.onclick = function(event) {
-        if (event.target == changeModal) {
-            changeModal.style.display = "none";
-        } else if (event.target == patientModal) {
-            patientModal.style.display = "none";
-        }
-    }
-
-   searchPatients = function() {
-        var id = document.getElementById("ID").value;
-        var name = document.getElementById("Name").value;
-        
-    }
-
-    //Change patient data to use database later
-    patients = [
-        {id: 1, first_name: "John", last_name: "Doe", birthday: "01/01/2000", email: "john.doe@example.com"},
-        {id: 2, first_name: "Jane", last_name: "Smith", birthday: "02/02/2002", email: "jane.smith@example.com"},
-        {id: 3, first_name: "Alice", last_name: "Johnson", birthday: "03/03/2003", email: "alice.johnson@example.com"}
-    ];
-    var selectedPatient = null;
-
-    //Display each patient in the list of patients
-    updatePatientList = function() {
-        patientList = document.getElementById("displayPatients");
-        patientList.innerHTML = ""; //Clear the list before updating
-
-        for(var i=0; i < patients.length; i++) {
-            patientList.innerHTML += "<li><a href='#' onclick='selectPatient(" + patients[i].id + ")'>" + patients[i].first_name + " " + patients[i].last_name + "</a></li>";
-        }
-    }
-    updatePatientList();
-
-    //Search for patients based on ID and Name
-    searchPatients = function() {
-        patientList = document.getElementById("displayPatients");
-        patientList.innerHTML = ""; //Clear the list before updating
-
-        //Search parameters
-        var id = document.getElementById("ID").value;
-        var name = document.getElementById("Name").value;
-
-        //Display patients that match the search parameters
-        for(var i=0; i < patients.length; i++) {
-            if((id === "" || patients[i].id == id) && (name === "" || (patients[i].first_name + " " + patients[i].last_name).toLowerCase().includes(name.toLowerCase()))) {
-                patientList.innerHTML += "<li><a href='#' onclick='selectPatient(" + patients[i].id + ")'>" + patients[i].first_name + " " + patients[i].last_name + "</a></li>";
-            }
-        }
-        
-    }
-
-    //Clear the search parameters and update the patient list to show all patients
-    clearPatientSearch = function() {
-        document.getElementById("ID").value = "";
-        document.getElementById("Name").value = "";
-        updatePatientList();
-    }
-
-    //Add a new patient to the list of patients and update the patient list
-    addPatient = function() {
-        //Check if all fields are filled
-        if(document.getElementById("fName").value && document.getElementById("lName").value && document.getElementById("bDay").value && document.getElementById("eMail").value) {
-            patients.push({
-            id: patients.length + 1,
-            first_name: document.getElementById("fName").value,
-            last_name: document.getElementById("lName").value,
-            birthday: document.getElementById("bDay").value,
-            email: document.getElementById("eMail").value
-            });
-
-            updatePatientList();//Update the patient list to include the new patient
-            patientModal.style.display = "none"; //Close the Patient Modal after adding a new patient
-
-            //Clear the input fields after adding a new patient
-            document.getElementById("fName").value = "";
-            document.getElementById("lName").value = "";
-            document.getElementById("bDay").value = "";
-            document.getElementById("eMail").value = "";
-        }
-    }
-
-    //Select the patient based on the patientId and update the patientSelection bubble
-    selectPatient = function(patientId) {
-        selectedPatient = patients.find(patient => patient.id == patientId);
-        if(selectedPatient) {
-            document.getElementById("patientSelection").innerHTML = "Patient Name: " + selectedPatient.first_name + " "
-                + selectedPatient.last_name + "<br>Patient ID: " + selectedPatient.id;
-        }
-        
-        updateTeeth(); //Update the teeth image based on the selected patient
-    }
-
-    updateHistory = function() {
-        historyList = document.getElementById("history");
-        historyList.innerHTML = ""; //Clear the list before updating
-
-        //Display history here from the database
-        
-    }
-
-    //Applies the changes to the selected teeth and updates the history list
-    addChange = function() {
-
-        updateHistory(); //Update the history list to include the new change
-        changeModal.style.display = "none"; //Close the Change Modal after adding a new change
-    }
-
-    //Updates the teeth image based on the selected teeth and their changes
-    updateTeeth = function() {
-
-    }
-    
-</script>
-
+<script type="module" src="homePage.js"></script>
+</body>
 </html>

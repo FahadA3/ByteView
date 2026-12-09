@@ -32,6 +32,7 @@ Stack: Python (Flask), SQLAlchemy, PostgreSQL (Supabase), Supabase Auth (MFA), F
 
    ```bash
    psql "$DATABASE_URL" -f sql/migrations/001_audit_patient_actions.sql
+   psql "$DATABASE_URL" -f sql/migrations/002_missing_tooth_symptom.sql   # "Missing tooth" symptom (colours a tooth black on the main page)
    ```
 
    On Supabase the `auth.users` table already exists. For a local Postgres instance create it first:

@@ -17,7 +17,10 @@
 //         e.detail.wholeMouth   // true when the whole mouth is selected
 //     });
 //     byteviewMouth.setToothStatus(14, 'plaque');   // healthy | plaque | damaged | missing
+//     byteviewMouth.setStatuses({ 3: 'plaque', 14: 'damaged' });   // all teeth at once
 //     byteviewMouth.setPending(14, true);           // staged edit waiting for review (FR-4.1)
+//     byteviewMouth.setPendingTeeth([14, 15]);      // replace the whole pending set
+//     byteviewMouth.setToothDetail(14, 'Caries, Sensitivity');   // extra tooltip line
 //     byteviewMouth.selectTeeth([3, 4]);  byteviewMouth.clearSelection();
 //     byteviewMouth.setView('front');               // front | left | right | upper | lower
 //
@@ -31,14 +34,25 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 const MODEL_URL = 'models/mouth.glb';
 const SELECTION_LABEL_ID = 'teethSelection';   // the "Selection: ???" box in the right column
 
-// Colour code (matches the legend on the page). `tint` multiplies the tooth texture.
+// Colour code. `tint` multiplies the tooth texture; `swatch` is the colour the
+// tooth ends up looking, for legends and chips on the page (exported so the
+// page and the 3D model always agree).
 const LOOK = {
     healthy:  { tint: 0xffffff, glow: 0x000000, glowStrength: 0 },
-    selected: { tint: 0x5b9bff, glow: 0x0b46c9, glowStrength: 0.55 },
     plaque:   { tint: 0xffdd55, glow: 0x5a4300, glowStrength: 0.25 },
     damaged:  { tint: 0xff5a4f, glow: 0x6a0000, glowStrength: 0.3 },
     missing:  { tint: 0x161616, glow: 0x000000, glowStrength: 0, opacity: 0.45 },
 };
+export const STATUS_STYLE = {
+    healthy: { label: 'Healthy', swatch: '#f3efe4' },
+    plaque:  { label: 'Plaque',  swatch: '#f0c232' },
+    damaged: { label: 'Damaged', swatch: '#e0473d' },
+    missing: { label: 'Missing', swatch: '#1c1c1c' },
+};
+// A selected tooth keeps its status colour and gets a blue outline + a little blue glow.
+export const SELECTED_COLOR = '#2f7bff';
+const SELECTED_GLOW = 0.14;
+const OUTLINE_SCALE = 1.09;         // outline shell size relative to the tooth
 const HOVER_GLOW = 0.22;            // extra white glow under the mouse
 const SOFT_TISSUE_SELECTED = { tint: 0x8fb0ff, glow: 0x1d4fd6, glowStrength: 0.3 };
 const MAX_JAW_OPEN = 22;           // degrees
@@ -93,6 +107,7 @@ function createViewer(host) {
         upperJaw: [], lowerJaw: [],
         status: new Map(),         // number -> healthy | plaque | damaged | missing
         pending: new Set(),
+        details: new Map(),        // number -> extra tooltip line (e.g. symptom names)
         selected: new Set(),
         wholeMouth: false,
         anchor: null,              // last tooth clicked without Shift
@@ -171,9 +186,6 @@ function createViewer(host) {
 
     const raycaster = new THREE.Raycaster();
     const pointer = new THREE.Vector2();
-    let fitDistance = 0.3;
-    const modelCentre = new THREE.Vector3();
-    const modelSize = new THREE.Vector3();
 
     function requestRender() { state.needsRender = true; }
 
@@ -209,6 +221,7 @@ function createViewer(host) {
                 const n = Number(m[1]);
                 obj.userData.tooth = n;
                 state.teeth.set(n, obj);
+                obj.userData.outline = addOutline(obj);
                 state.status.set(n, 'healthy');
                 (n <= 16 ? state.upperJaw : state.lowerJaw).push(obj);
             } else if (/^(gum_upper|gum_lower|tongue)$/.test(obj.name)) {
@@ -220,12 +233,9 @@ function createViewer(host) {
         });
 
         const box = new THREE.Box3().setFromObject(model);
-        box.getCenter(modelCentre);
-        box.getSize(modelSize);
         const radius = box.getBoundingSphere(new THREE.Sphere()).radius;
-        fitDistance = radius / Math.sin(THREE.MathUtils.degToRad(camera.fov / 2)) * 0.95;
         controls.minDistance = radius * 0.6;
-        controls.maxDistance = fitDistance * 2.5;
+        controls.maxDistance = radius / Math.sin(THREE.MathUtils.degToRad(camera.fov / 2)) * 3;
         makeJawHinge(box);
 
         state.teeth.forEach((_, n) => paintTooth(n));
@@ -250,24 +260,42 @@ function createViewer(host) {
     }
 
     // ---- colours ---------------------------------------------------------
+    // Selection outline: a slightly larger copy of the tooth, drawn inside-out in
+    // blue, so it shows as a rim around the tooth (the tooth's centre is its origin).
+    const outlineMaterial = new THREE.MeshBasicMaterial({ color: SELECTED_COLOR, side: THREE.BackSide });
+    function addOutline(mesh) {
+        const shell = new THREE.Mesh(mesh.geometry, outlineMaterial);
+        shell.scale.setScalar(OUTLINE_SCALE);
+        shell.visible = false;
+        shell.raycast = () => {};                          // clicks go to the tooth itself
+        mesh.add(shell);
+        return shell;
+    }
+
     function paintTooth(n) {
         const mesh = state.teeth.get(n);
         if (!mesh) return;
         const status = state.status.get(n) || 'healthy';
-        const look = state.selected.has(n) ? LOOK.selected : LOOK[status];
+        const selected = state.selected.has(n);
+        const look = LOOK[status] || LOOK.healthy;
         const mat = mesh.material;
         mat.color.setHex(look.tint);
         mat.emissive.setHex(look.glow);
         mat.emissiveIntensity = look.glowStrength;
-        if (state.hovered === n) {
-            mat.emissive.setHex(state.selected.has(n) ? LOOK.selected.glow : 0xffffff);
-            mat.emissiveIntensity = look.glowStrength + HOVER_GLOW;
+        if (selected) {
+            mat.emissive.set(SELECTED_COLOR);
+            mat.emissiveIntensity = SELECTED_GLOW;
         }
-        const missing = status === 'missing' && !state.selected.has(n);
-        const opacity = missing ? LOOK.missing.opacity : 1;
+        if (state.hovered === n) {
+            mat.emissive.set(selected ? SELECTED_COLOR : 0xffffff);
+            mat.emissiveIntensity += HOVER_GLOW;
+        }
+        if (mesh.userData.outline) mesh.userData.outline.visible = selected;
+        const missing = status === 'missing';
+        const opacity = missing ? (selected ? 0.75 : LOOK.missing.opacity) : 1;
         mat.transparent = opacity < 1 || state.pending.has(n);
         mat.opacity = opacity;
-        mat.depthWrite = !missing;
+        mat.depthWrite = !missing || selected;
         mat.needsUpdate = true;
         requestRender();
     }
@@ -376,6 +404,8 @@ function createViewer(host) {
         const status = state.status.get(target);
         if (status && status !== 'healthy') text += ' · ' + status[0].toUpperCase() + status.slice(1);
         if (state.pending.has(target)) text += ' · Pending review';
+        const detail = state.details.get(target);
+        if (detail) text += '\n' + detail;
         return text;
     }
 
@@ -442,8 +472,7 @@ function createViewer(host) {
         viewButtons.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.view === name)));
         showJaws(view.jaws);
         const to = new THREE.Vector3(...view.dir).normalize();
-        const distance = distanceFor(name);
-        const target = frameCentre(name);
+        const { target, distance } = fitFor(to);
         if (!animate) {
             controls.target.copy(target);
             camera.position.copy(target).addScaledVector(to, distance);
@@ -462,26 +491,51 @@ function createViewer(host) {
         controls.enabled = false;
     }
 
-    // How far the open jaw drops below the closed mouth (front and side views).
-    function jawDrop(name) {
-        if (name === 'upper' || name === 'lower') return 0;
-        const angle = THREE.MathUtils.degToRad(MAX_JAW_OPEN * openSlider.value / 100);
-        return Math.sin(angle) * modelSize.z;
-    }
-
-    function frameCentre(name) {
-        return modelCentre.clone().add(new THREE.Vector3(0, -jawDrop(name) / 2, 0));
-    }
-
-    // How far back the camera must be for the mouth to fill the view with a margin.
-    function distanceFor(name) {
-        const { x, y, z } = modelSize;
-        let [w, h, depth] = name === 'left' || name === 'right' ? [z, y, x]
-                          : name === 'upper' || name === 'lower' ? [x, z, y] : [x, y, z];
-        h += jawDrop(name);
-        const tan = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
-        const extent = Math.max(h, w / (camera.aspect || 1)) * 1.18;
-        return extent / 2 / tan + depth / 2;
+    // Where the camera must be, looking along `dir`, for everything that is
+    // visible (teeth, gums, tongue, open jaw...) to fit with a margin.
+    // Works from the model's actual points, so it is right at any panel width.
+    const FIT_MARGIN = 0.86;            // 1 = touching the edges
+    function fitFor(dir) {
+        const d = dir.clone().normalize();
+        const right = new THREE.Vector3(0, 1, 0).cross(d).normalize();
+        const up = d.clone().cross(right).normalize();
+        scene.updateMatrixWorld(true);
+        const pts = [];
+        const v = new THREE.Vector3();
+        const box = new THREE.Box3();
+        for (const mesh of [...state.teeth.values(), ...state.softTissue]) {
+            let shown = mesh.visible;
+            for (let o = mesh.parent; o && shown; o = o.parent) shown = o.visible;
+            if (!shown) continue;
+            const pos = mesh.geometry.attributes.position;
+            for (let i = 0; i < pos.count; i += 2) {
+                v.fromBufferAttribute(pos, i).applyMatrix4(mesh.matrixWorld);
+                pts.push(v.x, v.y, v.z);
+                box.expandByPoint(v);
+            }
+        }
+        if (!pts.length) return { target: controls.target.clone(), distance: camera.position.distanceTo(controls.target) };
+        const c = box.getCenter(new THREE.Vector3());
+        let xmin = Infinity, xmax = -Infinity, ymin = Infinity, ymax = -Infinity;
+        const xs = [], ys = [], zs = [];
+        for (let i = 0; i < pts.length; i += 3) {
+            v.set(pts[i] - c.x, pts[i + 1] - c.y, pts[i + 2] - c.z);
+            const x = v.dot(right), y = v.dot(up), z = v.dot(d);
+            xs.push(x); ys.push(y); zs.push(z);
+            if (x < xmin) xmin = x; if (x > xmax) xmax = x;
+            if (y < ymin) ymin = y; if (y > ymax) ymax = y;
+        }
+        const cx = (xmin + xmax) / 2, cy = (ymin + ymax) / 2;
+        const tanV = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * FIT_MARGIN;
+        const tanH = tanV * (camera.aspect || 1);
+        let distance = 0;
+        for (let i = 0; i < xs.length; i++) {
+            distance = Math.max(distance,
+                zs[i] + Math.abs(xs[i] - cx) / tanH,
+                zs[i] + Math.abs(ys[i] - cy) / tanV);
+        }
+        const target = c.addScaledVector(right, cx).addScaledVector(up, cy);
+        return { target, distance };
     }
 
     function stepTween(now) {
@@ -528,8 +582,9 @@ function createViewer(host) {
     function refit() {
         if (state.userMoved || state.tween || !state.teeth.size) return;
         const dir = camera.position.clone().sub(controls.target).normalize();
-        controls.target.copy(frameCentre(state.view));
-        camera.position.copy(controls.target).addScaledVector(dir, distanceFor(state.view));
+        const { target, distance } = fitFor(dir);
+        controls.target.copy(target);
+        camera.position.copy(target).addScaledVector(dir, distance);
         controls.update();
     }
     new ResizeObserver(resize).observe(stage);
@@ -562,13 +617,32 @@ function createViewer(host) {
         selectWholeMouth: (on = true) => toggleWholeMouth(on),
         clearSelection,
         setToothStatus(n, status) {
-            if (!LOOK[status] || status === 'selected') throw new Error('Unknown status: ' + status);
+            if (!LOOK[status]) throw new Error('Unknown status: ' + status);
             state.status.set(n, status);
             paintTooth(n);
         },
         setPending(n, on = true) {
             on ? state.pending.add(n) : state.pending.delete(n);
             paintTooth(n);
+        },
+        // Set every tooth at once: { 3: 'plaque', 14: 'damaged' }; teeth not listed are healthy.
+        setStatuses(statuses = {}) {
+            for (const n of state.teeth.keys()) {
+                const status = statuses[n] || 'healthy';
+                if (!LOOK[status]) throw new Error('Unknown status: ' + status);
+                state.status.set(n, status);
+            }
+            repaintAll();
+        },
+        // Replace the set of teeth with a staged edit waiting for review.
+        setPendingTeeth(teeth = []) {
+            const before = [...state.pending];
+            state.pending = new Set(teeth);
+            [...before, ...state.pending].forEach((n) => paintTooth(n));
+        },
+        // Extra line under the tooth's name in the hover tooltip (null to clear).
+        setToothDetail(n, text) {
+            text ? state.details.set(n, text) : state.details.delete(n);
         },
         setView,
         // Where a tooth is on screen (page pixels), e.g. to place a popup next to it.
