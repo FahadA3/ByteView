@@ -535,6 +535,56 @@ textarea.field {
 .check input, .radio input { margin: 2px 0 0; accent-color: var(--bv-button); }
 .merge { margin: 6px 0 0; }
 
+/* Quick symptom entry: a text box with a list of matches under it */
+.quick-entry { margin: 0 0 10px; }
+.combo { position: relative; }
+.suggest {
+    position: absolute;
+    z-index: 3;
+    top: calc(100% + 2px);
+    left: 0;
+    right: 0;
+    margin: 0;
+    padding: 2px;
+    list-style: none;
+    background: var(--bv-field);
+    border: 2px solid var(--bv-field-border);
+    box-shadow: 4px 4px 0 var(--aqua);
+}
+.suggest[hidden] { display: none; }
+.suggest li {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 8px;
+    font-size: 14px;
+    cursor: pointer;
+}
+.suggest li .code {
+    margin-left: auto;
+    font-family: "Chakra Petch", sans-serif;
+    font-weight: 600;
+    font-size: 12.5px;
+    color: var(--bv-step);
+}
+.suggest li .how { font-size: 11.5px; color: var(--bv-muted); }
+.suggest li[aria-selected="true"] {
+    color: var(--bv-card);
+    background: var(--bv-button);
+}
+.suggest li[aria-selected="true"] .code,
+.suggest li[aria-selected="true"] .how { color: inherit; }
+.quick-note { min-height: 1.3em; margin: 4px 0 0; font-size: 13px; color: var(--bv-step); }
+.quick-note.warn { color: var(--bv-error); }
+
+/* A box ticked by quick entry flashes so you can see which one it was */
+.bv-app label.check.just-added { animation: bv-added 1.2s ease-out; }
+@keyframes bv-added {
+    0%, 40% { outline: 3px solid var(--aqua); outline-offset: 1px; }
+    100%    { outline: 3px solid transparent; outline-offset: 1px; }
+}
+@media (prefers-reduced-motion: reduce) { .bv-app label.check.just-added { animation: none; outline: 3px solid var(--aqua); } }
+
 .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; align-items: end; }
 .two-col .hint { margin: 0 0 10px; }
 

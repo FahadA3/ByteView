@@ -139,6 +139,20 @@
 
                     <fieldset class="symptoms">
                         <legend>Symptoms</legend>
+
+                        <!--Quick entry: type a code (CARS) or part of a name, Enter ticks the matching box-->
+                        <div class="quick-entry">
+                            <label for="symptomQuick">Quick entry <span class="optional">type a code or part of a name, then Enter</span></label>
+                            <div class="combo">
+                                <input class="field compact" id="symptomQuick" type="text" role="combobox"
+                                       aria-autocomplete="list" aria-expanded="false" aria-controls="symptomSuggest"
+                                       autocomplete="off" autocapitalize="off" spellcheck="false"
+                                       placeholder="e.g. cars, sens, bleed, cavity">
+                                <ul class="suggest" id="symptomSuggest" role="listbox" aria-label="Matching symptoms" hidden></ul>
+                            </div>
+                            <p class="quick-note" id="quickNote" aria-live="polite"></p>
+                        </div>
+
                         <div class="symptom-grid" id="symptomGrid"></div>
                     </fieldset>
 

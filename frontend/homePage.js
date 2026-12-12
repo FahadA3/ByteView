@@ -31,6 +31,25 @@ const STATUS_RULES = [
 // Symptoms about the mouth as a whole rather than one tooth (grouped separately in the form)
 const WHOLE_MOUTH_CODES = ['BADB', 'DRYM', 'JAWP'];
 
+// Everyday words that quick entry should understand, on top of the codes and
+// the symptom names from the database. Add more freely (lowercase).
+const SYMPTOM_ALIASES = {
+    cavity: 'CARS', cavities: 'CARS', decay: 'CARS', caries: 'CARS',
+    crack: 'FRAC', cracked: 'FRAC', fracture: 'FRAC', chipped: 'FRAC',
+    filling: 'LOST', crown: 'LOST', restoration: 'LOST',
+    abscess: 'SWEL', swelling: 'SWEL', swollen: 'SWEL', infection: 'SWEL',
+    bleeding: 'BLED', bleed: 'BLED',
+    bop: 'BLED', 'bleeding on probing': 'BLED',          // acronym from the SRS symptoms document
+    cal: 'POCK', 'clinical attachment loss': 'POCK', 'attachment loss': 'POCK',   // ditto
+    'bad breath': 'BADB', halitosis: 'BADB',
+    tmj: 'JAWP', grinding: 'JAWP', clenching: 'JAWP', bruxism: 'JAWP',
+    xerostomia: 'DRYM', 'dry mouth': 'DRYM',
+    recession: 'POCK', pocket: 'POCK', pockets: 'POCK',
+    stain: 'DISC', stained: 'DISC', staining: 'DISC',
+    sensitive: 'SENS', ache: 'TACH',
+    missing: 'MISS', extracted: 'MISS', absent: 'MISS',
+};
+
 const CLINICAL_ROLES = ['Dentist', 'Dental Assistant'];
 const PAGE_SIZE = 10;               // patients shown in the list at a time
 const PANELS_KEY = 'byteview-panels';
@@ -556,6 +575,7 @@ function openChangeDialog() {
     $('gumDecay').value = current && current.gum_decay !== null && current.gum_decay !== undefined ? current.gum_decay : '';
     $('notes').value = current?.symptom_notes || '';
     $('changeError').textContent = '';
+    resetQuickEntry();
     $('roleNote').textContent = state.me.role === 'Dentist'
         ? 'You are signed in as a dentist: this is saved to the record straight away.'
         : 'You are signed in as a dental assistant: this goes to the dentist’s review queue and shows as pending until it is approved.';
@@ -633,6 +653,220 @@ function flash(message) {
 
 
 // ---------------------------------------------------------------------------
+// Quick symptom entry: type "cars", "sens", "cras" (typo), "bleed" or
+// "cavity" and Enter ticks the matching symptom. Several at once work too:
+// "cars, sens frac". Tab, Enter or a comma accepts; arrows pick from the list.
+// ---------------------------------------------------------------------------
+const quick = { matches: [], active: -1, navigated: false };
+
+function normalizeText(t) {
+    return t.toLowerCase().replace(/[^a-z ]+/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
+// Edit distance that counts a swap of two neighbouring letters as one typo ("cras" -> "cars").
+function typoDistance(a, b) {
+    const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]);
+    for (let j = 1; j <= b.length; j++) d[0][j] = j;
+    for (let i = 1; i <= a.length; i++) {
+        for (let j = 1; j <= b.length; j++) {
+            const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+            d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + cost);
+            if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+        }
+    }
+    return d[a.length][b.length];
+}
+function isSubsequence(small, big) {
+    let i = 0;
+    for (const ch of big) if (ch === small[i]) i++;
+    return i === small.length;
+}
+
+// Every symptom that fits what was typed, best first.
+// score: 0 exact code · 1 exact name/word · 2 start of a code · 3 start of a name or word
+//        4 code with one typo · 5 name with a typo, or letters of a code in order · 6 code with two typos
+function findSymptoms(raw) {
+    const q = normalizeText(raw);
+    const qc = q.replace(/ /g, '');
+    if (!qc) return [];
+    const results = [];
+    for (const s of state.symptoms.values()) {
+        const code = s.shorthand.toLowerCase();
+        const name = normalizeText(s.formal_name);
+        const words = [name, ...name.split(' ').filter((w) => w.length > 2),
+                       ...Object.keys(SYMPTOM_ALIASES).filter((a) => SYMPTOM_ALIASES[a] === s.shorthand)];
+        let score = Infinity;
+        const fit = (n) => { if (n < score) score = n; };
+        if (qc === code) fit(0);
+        if (words.includes(q)) fit(1);
+        if (code.startsWith(qc)) fit(2);
+        if (words.some((w) => w.startsWith(q))) fit(3);
+        if (qc.length >= 3) {
+            const d = typoDistance(qc, code);
+            if (d === 1) fit(4);
+            else if (d === 2 && qc.length >= 4) fit(6);
+            if (qc.length < code.length && isSubsequence(qc, code)) fit(5);
+        }
+        if (q.length >= 4) {
+            const allowed = q.length >= 7 ? 2 : 1;
+            if (words.some((w) => w.length >= 4 && Math.min(typoDistance(q, w), typoDistance(q, w.slice(0, q.length))) <= allowed)) fit(5);
+        }
+        if (score < Infinity) results.push({ s, score });
+    }
+    return results.sort((a, b) => a.score - b.score || a.s.formal_name.localeCompare(b.s.formal_name));
+}
+
+// One clear winner? (Otherwise the user picks from the list.)
+function clearWinner(matches, typed) {
+    if (!matches.length) return null;
+    const [top, next] = matches;
+    if (top.score <= 1) return top;
+    if (normalizeText(typed).replace(/ /g, '').length < 2) return null;
+    return !next || next.score > top.score ? top : null;
+}
+
+function setupQuickEntry() {
+    const input = $('symptomQuick');
+    input.addEventListener('input', () => {
+        quick.navigated = false;
+        const typed = input.value;
+        if (/[,;]/.test(typed)) {                     // a comma accepts what's before it
+            const parts = typed.split(/[,;]/);
+            const rest = parts.pop();
+            acceptText(parts.join(' , '));
+            input.value = rest.trimStart();
+        }
+        showSuggestions(findSymptoms(input.value).slice(0, 7));
+    });
+    input.addEventListener('keydown', (e) => {
+        const open = !$('symptomSuggest').hidden;
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+            if (!quick.matches.length) return;
+            e.preventDefault();
+            const step = e.key === 'ArrowDown' ? 1 : -1;
+            quick.active = (quick.active + step + quick.matches.length) % quick.matches.length;
+            quick.navigated = true;
+            renderSuggestions();
+        } else if (e.key === 'Enter') {
+            e.preventDefault();                       // never submits the form
+            if (quick.navigated && quick.active >= 0) acceptMatch(quick.matches[quick.active], input.value);
+            else acceptText(input.value);
+        } else if (e.key === 'Tab' && open && input.value.trim()) {
+            const winner = quick.navigated ? quick.matches[quick.active] : clearWinner(quick.matches, input.value);
+            if (winner) { e.preventDefault(); acceptMatch(winner, input.value); }
+        } else if (e.key === 'Escape' && (open || input.value)) {
+            e.preventDefault();                       // close the list, not the whole form
+            e.stopPropagation();
+            input.value = '';
+            showSuggestions([]);
+        }
+    });
+    input.addEventListener('blur', () => setTimeout(() => showSuggestions([]), 120));
+    $('symptomSuggest').addEventListener('mousedown', (e) => {
+        const li = e.target.closest('li[data-code]');
+        if (!li) return;
+        e.preventDefault();                           // keep focus in the box
+        acceptMatch(quick.matches.find((m) => m.s.shorthand === li.dataset.code), $('symptomQuick').value);
+    });
+}
+
+function resetQuickEntry() {
+    $('symptomQuick').value = '';
+    quickNote('');
+    showSuggestions([]);
+}
+
+function showSuggestions(matches) {
+    quick.matches = matches;
+    quick.active = matches.length ? 0 : -1;
+    renderSuggestions();
+}
+
+function renderSuggestions() {
+    const list = $('symptomSuggest');
+    const input = $('symptomQuick');
+    const open = quick.matches.length > 0;
+    list.hidden = !open;
+    input.setAttribute('aria-expanded', String(open));
+    const hows = ['code', 'name', 'code', 'name', 'closest code', 'closest match', 'closest code'];
+    put(list, quick.matches.map((m, i) => {
+        const ticked = document.querySelector(`#symptomGrid input[value="${m.s.shorthand}"]`)?.checked;
+        return el('li', {
+            id: `quick-${m.s.shorthand}`, role: 'option', 'data-code': m.s.shorthand,
+            'aria-selected': String(i === quick.active),
+        },
+            swatch(statusOf({ symptom_codes: [m.s.shorthand] })),
+            el('span', {}, m.s.formal_name, ticked ? el('span', { class: 'how' }, '  · already ticked') : null),
+            el('span', { class: 'how' }, hows[m.score] || ''),
+            el('span', { class: 'code' }, m.s.shorthand));
+    }));
+    if (quick.active >= 0) input.setAttribute('aria-activedescendant', `quick-${quick.matches[quick.active].s.shorthand}`);
+    else input.removeAttribute('aria-activedescendant');
+}
+
+// Turn typed text into ticked boxes: the whole text first ("bad breath"),
+// otherwise word by word ("cars sens frac").
+function acceptText(text) {
+    if (!text.trim()) return;
+    const whole = findSymptoms(text);
+    const winner = clearWinner(whole, text);
+    if (winner && winner.score <= 3) { acceptMatch(winner, text); return; }
+
+    const tokens = text.split(/[\s,;/]+/).filter(Boolean);
+    if (tokens.length > 1) {
+        const added = [], unsure = [];
+        for (const t of tokens) {
+            const w = clearWinner(findSymptoms(t), t);
+            if (w) added.push(tick(w.s.shorthand, t)); else unsure.push(t);
+        }
+        $('symptomQuick').value = unsure.join(' ');
+        showSuggestions(unsure.length ? findSymptoms(unsure[0]).slice(0, 7) : []);
+        quickNote([added.join(' · '), unsure.length ? `Not sure about “${unsure.join('”, “')}”: pick from the list.` : '']
+            .filter(Boolean).join('  '), unsure.length > 0);
+        return;
+    }
+    if (winner) { acceptMatch(winner, text); return; }
+    if (whole.length) {
+        showSuggestions(whole.slice(0, 7));
+        quickNote(`Several symptoms match “${text.trim()}”: pick one with ↑ ↓ and Enter.`, true);
+    } else {
+        quickNote(`No symptom matches “${text.trim()}”.`, true);
+    }
+}
+
+function acceptMatch(match, typed) {
+    if (!match) return;
+    quickNote(tick(match.s.shorthand, typed));
+    $('symptomQuick').value = '';
+    showSuggestions([]);
+}
+
+// Tick one symptom's box; returns what to tell the user.
+function tick(code, typed) {
+    const s = state.symptoms.get(code);
+    const box = document.querySelector(`#symptomGrid input[value="${code}"]`);
+    const label = `${s.formal_name} (${code})`;
+    if (!box) return `${label} is not in the form.`;
+    const corrected = normalizeText(typed || '').replace(/ /g, '') !== code.toLowerCase();
+    const was = box.checked;
+    box.checked = true;
+    const row = box.closest('label');
+    row.classList.remove('just-added');
+    void row.offsetWidth;                             // restart the flash
+    row.classList.add('just-added');
+    row.scrollIntoView({ block: 'nearest' });
+    if (was) return `${label} was already ticked.`;
+    return corrected ? `“${(typed || '').trim()}” → ${label}` : `Added ${label}`;
+}
+
+function quickNote(text, warn = false) {
+    const note = $('quickNote');
+    note.textContent = text;
+    note.classList.toggle('warn', warn);
+}
+
+
+// ---------------------------------------------------------------------------
 // New patient
 // ---------------------------------------------------------------------------
 function openPatientDialog() {
@@ -682,6 +916,7 @@ function wireUi() {
     $('patientForm').addEventListener('submit', savePatient);
     $('addChangeBtn').addEventListener('click', openChangeDialog);
     $('changeForm').addEventListener('submit', saveChange);
+    setupQuickEntry();
     $('signOutBtn').addEventListener('click', () => signOut());
     document.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => b.closest('dialog').close()));
     document.querySelectorAll('dialog').forEach((d) => d.addEventListener('click', (e) => { if (e.target === d) d.close(); }));
