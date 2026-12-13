@@ -48,13 +48,13 @@ body.bv-signin {
 .traces circle { fill: var(--bv-trace-ring-fill); stroke: var(--bv-trace); stroke-width: 1.5; }
 .traces rect   { fill: var(--bv-trace-block); }
 
-/* One load moment: the lines draw outward from the card */
+/* First sign-in page only (byteview.js adds .draw-in): the lines draw outward from the card */
 @media (prefers-reduced-motion: no-preference) {
-    .traces path {
+    .traces.draw-in path {
         stroke-dashoffset: 1;
         animation: bv-draw 1.1s ease-out forwards;
     }
-    .traces circle, .traces rect {
+    .traces.draw-in circle, .traces.draw-in rect {
         opacity: 0;
         animation: bv-appear .3s ease-out 1s forwards;
     }

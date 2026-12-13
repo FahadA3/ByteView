@@ -11,6 +11,7 @@
 
 (function () {
     const STORAGE_KEY = 'byteview-theme';
+    const TRACES_KEY = 'byteview-traces-drawn';
 
     // 1. Light or dark mode: the saved choice, otherwise light
     function savedTheme() {
@@ -74,11 +75,23 @@
             </g>
         </svg>`;
 
+    // True only for the first sign-in page opened in this tab
+    function isFirstEntry() {
+        try {
+            if (sessionStorage.getItem(TRACES_KEY)) return false;
+            sessionStorage.setItem(TRACES_KEY, 'yes');
+        } catch (e) { /* private mode: just play it */ }
+        return true;
+    }
+
     function addBackdrop() {
         const body = document.body;
         // Circuit lines are drawn around the sign-in card, so only sign-in pages get them
         const traces = body.classList.contains('bv-signin') ? TRACES : '';
         body.insertAdjacentHTML('afterbegin', LOGO_FILTER + EDGE_ASCII + traces);
+
+        // The lines draw themselves in once; on later steps they are already there
+        if (traces && isFirstEntry()) body.querySelector('.traces').classList.add('draw-in');
     }
 
 
