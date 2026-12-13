@@ -184,6 +184,28 @@ def test_whole_mouth_toggle_opens_the_general_symptom_form(page):   # FR-3.1
     assert page.inner_text('#changeTarget').startswith('Whole mouth')
 
 
+def test_reset_puts_the_mouth_back_where_it_started(page):        # usability
+    open_patient(page, 'John Doe')
+    start = page.evaluate('byteviewMouth.toothScreenPosition(8)')
+    page.mouse.click(start['x'], start['y'])                    # select #8: reset must keep this
+    # move everything: rotate, zoom, open the jaw, hide the tongue, switch view
+    box = page.locator('.m3d-stage').bounding_box()
+    cx, cy = box['x'] + box['width'] / 2, box['y'] + box['height'] / 2
+    page.mouse.move(cx, cy); page.mouse.down(); page.mouse.move(cx + 150, cy + 60, steps=8); page.mouse.up()
+    page.mouse.wheel(0, -400)
+    page.fill('.m3d-open input', '100'); page.dispatch_event('.m3d-open input', 'input')
+    page.uncheck('.m3d-tongue input')
+    page.click('[data-view=lower]')
+    page.wait_for_timeout(700)
+    page.click('.m3d-reset')
+    page.wait_for_timeout(700)                                 # the camera glides back
+    back = page.evaluate('byteviewMouth.toothScreenPosition(8)')
+    assert abs(back['x'] - start['x']) < 2 and abs(back['y'] - start['y']) < 2, (start, back)
+    assert page.input_value('.m3d-open input') == '0' and page.is_checked('.m3d-tongue input')
+    assert page.get_attribute('[data-view=front]', 'aria-pressed') == 'true'
+    assert page.evaluate('byteviewMouth.getSelection().teeth') == [8]
+
+
 @pytest.mark.parametrize('width,height', [(1280, 720), (1366, 768), (1920, 1080)])
 def test_layout_fits_common_desktop_screens(page, width, height):   # NFR-C1
     page.set_viewport_size({'width': width, 'height': height})

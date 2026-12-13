@@ -23,6 +23,7 @@
 //     byteviewMouth.setToothDetail(14, 'Caries, Sensitivity');   // extra tooltip line
 //     byteviewMouth.selectTeeth([3, 4]);  byteviewMouth.clearSelection();
 //     byteviewMouth.setView('front');               // front | left | right | upper | lower
+//     byteviewMouth.resetView();                    // back to the starting view (also the Reset button, or R)
 //
 // Needs the import map in homePage.html for 'three' and 'three/addons/'.
 
@@ -139,6 +140,7 @@ function createViewer(host) {
             <button type="button" data-view="left" title="Patient's left side">Left</button>
             <button type="button" data-view="upper" title="Upper teeth, biting surfaces">Upper row</button>
             <button type="button" data-view="lower" title="Lower teeth, biting surfaces">Lower row</button>
+            <button type="button" class="m3d-reset" title="Back to the starting view: front, jaw closed, tongue shown (R)">Reset</button>
         </div>
         <div class="m3d-bar" role="toolbar" aria-label="Selection">
             <button type="button" class="m3d-whole" aria-pressed="false" title="Select the entire mouth for general symptoms">Whole mouth</button>
@@ -462,7 +464,7 @@ function createViewer(host) {
     host.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') clearSelection();
         else if (e.key === 'w' || e.key === 'W') toggleWholeMouth();
-        else if (e.key === 'r' || e.key === 'R') setView(state.view);
+        else if (e.key === 'r' || e.key === 'R') resetView();
     });
 
     // ---- views -----------------------------------------------------------
@@ -471,6 +473,15 @@ function createViewer(host) {
         state.lowerJaw.forEach((o) => { o.visible = which !== 'upper'; });
         if (state.tongue) state.tongue.visible = state.tongue.visible && tongueBox.checked;
         requestRender();
+    }
+
+    // Back to how the mouth first appeared: front view, jaw closed, tongue shown.
+    // The selection and the tooth colours stay as they are.
+    function resetView() {
+        openSlider.value = 0;
+        if (state.jawPivot) state.jawPivot.rotation.x = 0;
+        tongueBox.checked = true;
+        setView('front');                                  // shows both jaws again and re-frames
     }
 
     function setView(name, animate = true) {
@@ -565,6 +576,7 @@ function createViewer(host) {
     viewButtons.forEach((b) => b.addEventListener('click', () => setView(b.dataset.view)));
     wholeButton.addEventListener('click', () => toggleWholeMouth());
     host.querySelector('.m3d-clear').addEventListener('click', clearSelection);
+    host.querySelector('.m3d-reset').addEventListener('click', () => resetView());
     openSlider.addEventListener('input', () => {
         if (state.jawPivot) state.jawPivot.rotation.x = THREE.MathUtils.degToRad(MAX_JAW_OPEN * openSlider.value / 100);
         refit();
@@ -659,6 +671,7 @@ function createViewer(host) {
             text ? state.details.set(n, text) : state.details.delete(n);
         },
         setView,
+        resetView,                                         // front view, jaw closed, tongue shown
         // Where a tooth is on screen (page pixels), e.g. to place a popup next to it.
         // null if the tooth is hidden or not loaded.
         toothScreenPosition(n) {
