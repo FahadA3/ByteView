@@ -484,9 +484,22 @@ function createViewer(host) {
         setView('front');                                  // shows both jaws again and re-frames
     }
 
+    // Stop the model coasting after a drag, or it would carry on once the new view is reached.
+    // With damping off, update() uses up the leftover spin; then the camera goes back where it was.
+    function stopCoasting() {
+        const position = camera.position.clone();
+        const target = controls.target.clone();
+        controls.enableDamping = false;
+        controls.update();
+        controls.enableDamping = true;
+        camera.position.copy(position);
+        controls.target.copy(target);
+    }
+
     function setView(name, animate = true) {
         const view = VIEWS[name];
         if (!view) return;
+        stopCoasting();
         state.view = name;
         state.userMoved = false;
         viewButtons.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.view === name)));
