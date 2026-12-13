@@ -1,0 +1,6 @@
+# Test tools (the app's own packages come from the main requirements file)
+-r ../requirements.txt
+pytest>=8
+# Optional: only for tests/test_browser.py. After installing, run once:
+#   python -m playwright install chromium
+playwright>=1.45
