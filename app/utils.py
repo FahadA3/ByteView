@@ -44,20 +44,29 @@ def record_to_dict(r):
     }
 
 
+def payload_to_dict(payload):
+    if not isinstance(payload, dict):
+        return payload
+    payload = dict(payload)
+    if payload.get('symptom_notes') is not None:
+        payload['symptom_notes'] = decrypt(payload['symptom_notes'])
+    return payload
+
+
 def staged_edit_to_dict(e):
-    payload = e.edit_payload
-    if isinstance(payload, dict):
-        payload = dict(payload)
-        if 'symptom_notes' in payload and payload['symptom_notes'] is not None:
-            payload['symptom_notes'] = decrypt(payload['symptom_notes'])
     return {
         'edit_id': e.edit_id,
         'patient_id': e.patient_id,
         'user_id': e.user_id,
         'tooth_number': e.tooth_number,
-        'edit_payload': payload,
+        'edit_payload': payload_to_dict(e.edit_payload),
+        'original_payload': payload_to_dict(e.original_payload),
         'status': e.status,
         'reviewed_by': e.reviewed_by,
         'reviewed_at': e.reviewed_at.isoformat() if e.reviewed_at else None,
+        'reject_reason': decrypt(e.reject_reason),
+        'staged_by': e.author.username,
+        'editor': e.editor.username if e.editor else None,
+        'reviewer': e.reviewer.username if e.reviewer else None,
         'timestamp': e.timestamp.isoformat() if e.timestamp else None,
     }

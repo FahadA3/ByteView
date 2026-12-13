@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>ByteView audit log</title>
+    <link rel="stylesheet" href="byteview.css">
+    <link rel="stylesheet" href="byteview-app.css">
+    <script src="byteview.js"></script>
+</head>
+<body class="bv-app">
+
+    <header class="app-bar">
+        <div class="app-tab"><img class="logo" src="byte_view_logo.png" alt="">ByteView</div>
+        <div class="app-strip">
+            <span class="app-user" id="userInfo">Signing in…</span>
+            <button type="button" class="confirmbtn secondary" id="signOutBtn">Sign out</button>
+        </div>
+    </header>
+
+    <main class="audit-page">
+        <section class="panel">
+            <div class="panel-top">
+                <h1 class="panel-tab">Audit log</h1>
+                <div class="panel-bar"></div>
+            </div>
+            <div class="panel-body">
+                <div class="stripe" aria-hidden="true"></div>
+                <div class="panel-inner">
+                    <form class="audit-filters" id="auditFilters" autocomplete="off">
+                        <div>
+                            <label for="filterEmployee">Employee</label>
+                            <select class="field compact" id="filterEmployee">
+                                <option value="">All employees</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="filterPatient">Patient ID</label>
+                            <input class="field compact" id="filterPatient" type="number" min="1" placeholder="All patients">
+                        </div>
+                        <div>
+                            <label for="filterAction">Action</label>
+                            <select class="field compact" id="filterAction">
+                                <option value="">All actions</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="filterFrom">From</label>
+                            <input class="field compact" id="filterFrom" type="date">
+                        </div>
+                        <div>
+                            <label for="filterTo">To</label>
+                            <input class="field compact" id="filterTo" type="date">
+                        </div>
+                        <button type="reset" class="confirmbtn secondary">Clear</button>
+                    </form>
+
+                    <p class="list-meta" id="auditCount" aria-live="polite"></p>
+
+                    <div class="audit-table-wrap">
+                        <table class="audit-table">
+                            <thead>
+                                <tr>
+                                    <th>Date and time</th>
+                                    <th>Employee</th>
+                                    <th>Role</th>
+                                    <th>Action</th>
+                                    <th>Patient ID</th>
+                                    <th>Applies to</th>
+                                </tr>
+                            </thead>
+                            <tbody id="auditRows"></tbody>
+                        </table>
+                    </div>
+                    <nav class="pager" id="auditPager" aria-label="Audit log pages" hidden>
+                        <button type="button" class="confirmbtn secondary pager-prev">‹ Prev</button>
+                        <span class="pager-info" aria-live="polite"></span>
+                        <button type="button" class="confirmbtn secondary pager-next">Next ›</button>
+                    </nav>
+                </div>
+            </div>
+        </section>
+    </main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="auth.js"></script>
+<script type="module" src="auditLog.js"></script>
+</body>
+</html>

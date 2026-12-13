@@ -33,6 +33,7 @@ Stack: Python (Flask), SQLAlchemy, PostgreSQL (Supabase), Supabase Auth (MFA), F
    ```bash
    psql "$DATABASE_URL" -f sql/migrations/001_audit_patient_actions.sql
    psql "$DATABASE_URL" -f sql/migrations/002_missing_tooth_symptom.sql   # "Missing tooth" symptom (colours a tooth black on the main page)
+   psql "$DATABASE_URL" -f sql/migrations/003_staged_edit_review_details.sql   # reject reasons and dentist edits (run before deploying)
    ```
 
    On Supabase the `auth.users` table already exists. For a local Postgres instance create it first:
@@ -56,12 +57,13 @@ Stack: Python (Flask), SQLAlchemy, PostgreSQL (Supabase), Supabase Auth (MFA), F
 
 - `GET /auth/me` - current user (MFA optional for this route)
 - `GET /patients/search` - search by `patient_id`, `dob`, `first_name`, `last_name`
-- `POST /patients/register` - register a patient (Dentist / Dental Assistant)
+- `POST /patients/register` - register a patient (Dental Assistant)
 - `GET/PUT /patients/<id>` - get / update patient
 - `POST /patients/<id>/deactivate` - deactivate (Dentist)
 - `GET /patients/<id>/history` - patient record timeline
 - `GET /symtpoms`, `GET /symtpoms/<shorthand>` - symptom reference data
 - `GET /record/<patient_id>` - current tooth records
+- `GET /record/<patient_id>/staged` - a patient's staged edits, reviewed or not
 - `POST /record/<patient_id>/symptoms` - add record (direct for Dentist, staged for Assistant)
 - `GET /record/<patient_id>/tooth/<n>` - current record for a tooth
 - `GET /record/<patient_id>/tooth/<n>/history` - tooth history
@@ -69,5 +71,7 @@ Stack: Python (Flask), SQLAlchemy, PostgreSQL (Supabase), Supabase Auth (MFA), F
 - `GET/PUT /review/<edit_id>` - view / edit staged edit (Dentist)
 - `POST /review/<edit_id>/approve|reject` - approve / reject (Dentist)
 - `GET /audit/patient/<id>` - audit log (Dentist)
+- `GET /audit/logs` - audit log without PHI, filter by `employee_id`, `patient_id`, `action`, `from`, `to`, `page` (Developer)
+- `GET /audit/employees` - employees to filter by (Developer)
 
 PHI fields are Fernet-encrypted at rest; names are hashed for search. All record-modifying actions are audit logged.

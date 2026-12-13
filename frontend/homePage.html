@@ -60,9 +60,9 @@
                     <ul class="patient-list" id="patientList"></ul>
                     <!--10 patients at a time-->
                     <nav class="pager" id="patientPager" aria-label="Patient pages" hidden>
-                        <button type="button" class="confirmbtn secondary" id="pagePrev">‹ Prev</button>
-                        <span id="pageInfo" aria-live="polite"></span>
-                        <button type="button" class="confirmbtn secondary" id="pageNext">Next ›</button>
+                        <button type="button" class="confirmbtn secondary pager-prev">‹ Prev</button>
+                        <span class="pager-info" aria-live="polite"></span>
+                        <button type="button" class="confirmbtn secondary pager-next">Next ›</button>
                     </nav>
                 </div>
             </div>
@@ -97,6 +97,27 @@
             <div class="panel-body" id="rightBody">
                 <div class="stripe" aria-hidden="true"></div>
                 <div class="panel-inner">
+                    <!--Dentist only: switch between the staging queue, the patient's details and the symptom chart-->
+                    <div class="view-tabs" id="viewTabs" hidden>
+                        <button type="button" id="showQueueBtn" title="Staging queue">Queue</button>
+                        <button type="button" id="showDetailsBtn" title="Patient details">Details</button>
+                        <button type="button" id="showChartBtn" title="Symptoms by tooth region">Chart</button>
+                    </div>
+
+                    <div id="queueView" hidden>
+                        <p class="hint" id="queueMessage" aria-live="polite"></p>
+                        <ol class="queue-list" id="queueList"></ol>
+                        <nav class="pager" id="queuePager" aria-label="Queue pages" hidden>
+                            <button type="button" class="confirmbtn secondary pager-prev">‹ Prev</button>
+                            <span class="pager-info" aria-live="polite"></span>
+                            <button type="button" class="confirmbtn secondary pager-next">Next ›</button>
+                        </nav>
+                    </div>
+
+                    <!--Filled in by symptomChart.js-->
+                    <section class="symptom-chart" id="symptomChart" aria-label="Symptoms by tooth region" hidden></section>
+
+                    <div id="detailsView">
                     <section class="block" id="patientCard" aria-live="polite">
                         <h3>Patient</h3>
                         <p class="hint">Choose a patient from the list.</p>
@@ -111,10 +132,16 @@
                         <p class="hint small" id="addChangeHint"></p>
                     </section>
 
-                    <section class="block">
+                    <section class="block" id="historySection">
                         <h3>History <span class="scope" id="historyScope"></span></h3>
                         <ol class="history" id="historyList"></ol>
+                        <nav class="pager" id="historyPager" aria-label="History pages" hidden>
+                            <button type="button" class="confirmbtn secondary pager-prev">‹ Prev</button>
+                            <span class="pager-info" aria-live="polite"></span>
+                            <button type="button" class="confirmbtn secondary pager-next">Next ›</button>
+                        </nav>
                     </section>
+                    </div>
                 </div>
             </div>
         </aside>
@@ -175,6 +202,28 @@
                             <button type="submit" class="confirmbtn" id="saveChangeBtn" value="save"><span>Save change</span></button>
                             <button type="button" class="confirmbtn secondary" data-close>Cancel</button>
                         </div>
+                    </div>
+                </div>
+            </div>
+        </form>
+    </dialog>
+
+    <!--Reject a staged change (Dentist only)-->
+    <dialog class="bv-dialog narrow" id="rejectDialog" aria-labelledby="rejectTitle">
+        <form method="dialog" id="rejectForm">
+            <div class="panel-top">
+                <h2 class="panel-tab" id="rejectTitle">Reject change</h2>
+                <div class="panel-bar"></div>
+            </div>
+            <div class="panel-body">
+                <div class="stripe" aria-hidden="true"></div>
+                <div class="panel-inner">
+                    <p class="target" id="rejectTarget"></p>
+                    <label for="rejectReason">Reason <span class="optional">optional, shown in the patient’s history</span></label>
+                    <textarea class="field" id="rejectReason" rows="3" maxlength="500" placeholder="What should the assistant check or change?"></textarea>
+                    <div class="actions">
+                        <button type="submit" class="confirmbtn"><span>Reject change</span></button>
+                        <button type="button" class="confirmbtn secondary" data-close>Cancel</button>
                     </div>
                 </div>
             </div>

@@ -1,14 +1,17 @@
 from datetime import datetime
 
 from flask import Blueprint, request, jsonify, g
+from sqlalchemy.orm import joinedload
 
 from app.auth import require_auth, require_role
 from app.db import db
 from app.models import Patient, ToothRecord, StagedEdit, Symptom
-from app.utils import record_to_dict, staged_edit_to_dict, log_audit
+from app.utils import patient_to_dict, record_to_dict, staged_edit_to_dict, log_audit
 from app.encryption import encrypt
 
 bp = Blueprint('review', __name__, url_prefix='/review')
+
+REJECT_REASON_MAX_LENGTH = 500
 
 
 def _valid_symptom_codes(codes):
@@ -24,11 +27,31 @@ def _valid_symptom_codes(codes):
 @require_auth
 @require_role('Dentist')
 def staging_queue():
+    # Load each edit's patient and staff along with it, instead of one query each.
     edits = (StagedEdit.query
+             .options(
+                 joinedload(StagedEdit.patient),
+                 joinedload(StagedEdit.author),
+                 joinedload(StagedEdit.editor),
+             )
              .filter_by(status='Staged')
              .order_by(StagedEdit.timestamp.asc())
              .all())
-    return jsonify([staged_edit_to_dict(e) for e in edits])
+
+    # One query for every current record, instead of one per staged edit.
+    patient_ids = {e.patient_id for e in edits}
+    records = (ToothRecord.query
+               .filter(ToothRecord.patient_id.in_(patient_ids), ToothRecord.change_date.is_(None))
+               .all())
+    current_records = {(r.patient_id, r.tooth_number): record_to_dict(r) for r in records}
+
+    return jsonify([
+        {
+            **staged_edit_to_dict(e),
+            'patient': patient_to_dict(e.patient),
+            'current_record': current_records.get((e.patient_id, e.tooth_number)),
+        } for e in edits
+    ])
 
 
 @bp.route('/<int:edit_id>', methods=['GET'])
@@ -93,7 +116,11 @@ def edit(edit_id):
     if not payload:
         return jsonify(error='edit_payload must not be empty'), 400
 
+    # Only the first edit saves the original, so it is always the assistant's version.
+    if staged.original_payload is None:
+        staged.original_payload = staged.edit_payload
     staged.edit_payload = payload
+    staged.edited_by = g.user.id
     db.session.add(staged)
     log_audit(staged.patient_id, g.user.id, 'UPDATE',
                'Edited staged edit', edit_id=staged.edit_id)
@@ -160,7 +187,15 @@ def reject(edit_id):
     if staged.user_id == g.user.id:
         return jsonify(error='cannot reject your own edit'), 403
 
+    data = request.get_json(silent=True) or {}
+    reason = data.get('reason')
+    if reason is not None and not isinstance(reason, str):
+        return jsonify(error='invalid reason'), 400
+    if reason and len(reason) > REJECT_REASON_MAX_LENGTH:
+        return jsonify(error=f'reason must be {REJECT_REASON_MAX_LENGTH} characters or fewer'), 400
+
     staged.status = 'Rejected'
+    staged.reject_reason = encrypt(reason) if reason else None
     staged.reviewed_by = g.user.id
     staged.reviewed_at = datetime.utcnow()
     db.session.add(staged)

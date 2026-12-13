@@ -1,4 +1,4 @@
-/* ByteView theme: main page (homePage.html)
+/* ByteView theme: main page (homePage.html) and audit log (auditLog.html)
    Link this AFTER byteview.css, and put class="bv-app" on <body>.
    It reuses the sign-in look (name tab stepping into a coloured bar, card
    with a double stripe, arrow buttons, [ bracket ] buttons, fields) for the
@@ -18,9 +18,11 @@ body.bv-app {
     font-size: 15px;
 }
 
+#edgeAscii { display: none; }    /* plain background: only the sign-in pages keep the ASCII art */
+
 .app-bar,
 .workspace {
-    position: relative;          /* above the edge ASCII art */
+    position: relative;
     z-index: 1;
 }
 
@@ -621,4 +623,242 @@ textarea.field {
     .panel-inner { overflow: visible; }
     .center-inner { --stage-w: 100%; }
     #mouthViewer { --m3d-height: 60vh; }
+}
+
+
+/* ---------------------------------------------------------------
+   10. Dentist: staging queue
+   --------------------------------------------------------------- */
+
+.view-tabs {
+    display: flex;
+    gap: 6px;
+    margin: 0 0 14px;
+}
+.view-tabs[hidden] { display: none; }
+.view-tabs button {
+    flex: 1;
+    height: 36px;
+    font-family: "Chakra Petch", sans-serif;
+    font-weight: 600;
+    font-size: 14px;
+    color: var(--bv-text);
+    background: var(--bv-field);
+    border: 1.5px solid var(--bv-line);
+    cursor: pointer;
+}
+.view-tabs button[aria-pressed="true"] {
+    color: var(--bv-tab-text);
+    background: var(--bv-tab-bg);
+}
+.view-tabs button:focus-visible {
+    outline: 3px solid var(--bv-focus);
+    outline-offset: 1px;
+}
+
+.queue-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+.queue-card {
+    margin: 0 0 12px;
+    padding: 10px 12px;
+    background: var(--bv-field);
+    border: 1.5px solid var(--bv-line);
+}
+.queue-card p {
+    margin: 0;
+    font-size: 13.5px;
+}
+.queue-card .queue-title {
+    font-family: "Chakra Petch", sans-serif;
+    font-weight: 600;
+    font-size: 15px;
+}
+.queue-card .queue-meta { color: var(--bv-muted); }
+.queue-card h4 {
+    margin: 8px 0 0;
+    font-family: "Chakra Petch", sans-serif;
+    font-size: 13px;
+    color: var(--bv-step);
+}
+.queue-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    margin: 8px 0 0;
+}
+.bv-app .queue-actions .confirmbtn.secondary {
+    height: 32px;
+    font-size: 14px;
+}
+
+
+/* ---------------------------------------------------------------
+   11. History: rejected and edited changes
+   --------------------------------------------------------------- */
+
+.badge.rejected {
+    color: var(--bv-error);
+    background: none;
+    border: 1.5px solid var(--bv-error);
+}
+.reject-reason {
+    margin: 4px 0 0;
+    color: var(--bv-error);
+    overflow-wrap: anywhere;
+}
+.original-change {
+    margin: 8px 0 0;
+    padding: 6px 0 0;
+    border-top: 1.5px dashed var(--bv-muted);
+}
+.original-change h4 {
+    margin: 0;
+    font-family: "Chakra Petch", sans-serif;
+    font-size: 13px;
+    color: var(--bv-step);
+}
+.original-change p {
+    margin: 2px 0 0;
+    overflow-wrap: anywhere;
+}
+
+
+/* ---------------------------------------------------------------
+   12. Developer: audit log
+   --------------------------------------------------------------- */
+
+.audit-page {
+    position: relative;
+    z-index: 1;
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    padding: 12px 18px 18px;
+}
+.audit-page .panel { flex: 1; }
+
+.audit-filters {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(120px, 1fr)) auto;
+    gap: 14px;
+    align-items: end;
+}
+.bv-app .audit-filters .confirmbtn { height: 40px; }
+
+.audit-table-wrap { overflow-x: auto; }
+.audit-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14px;
+    background: var(--bv-field);
+}
+.audit-table th,
+.audit-table td {
+    padding: 8px 12px;
+    text-align: left;
+    white-space: nowrap;
+    border: 1px solid color-mix(in srgb, var(--bv-line) 35%, transparent);
+}
+.audit-table th {
+    font-family: "Chakra Petch", sans-serif;
+    color: var(--bv-tab-text);
+    background: var(--bv-tab-bg);
+}
+
+@media (max-width: 860px) {
+    .audit-filters { grid-template-columns: 1fr 1fr; }
+}
+
+
+/* ---------------------------------------------------------------
+   13. Dentist: symptom chart
+   --------------------------------------------------------------- */
+
+.symptom-chart {
+    padding: 12px;
+    background: var(--bv-field);
+    border: 2px solid var(--bv-card-border);
+}
+.chart-title {
+    margin: 0 0 8px;
+    font-family: "Chakra Petch", sans-serif;
+    font-size: 15px;
+}
+.chart-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    margin: 0 0 10px;
+    padding: 0;
+    list-style: none;
+    font-size: 13px;
+}
+.chart-legend li {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+}
+
+.chart-plot {
+    height: 340px;
+    display: flex;
+    gap: 8px;
+}
+.chart-column {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+}
+.chart-bar {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    align-items: center;
+    padding-top: 22px;
+    border-bottom: 1.5px solid var(--bv-muted);
+}
+.chart-total {
+    height: 22px;
+    margin-top: -22px;
+    font-weight: 700;
+    font-size: 14px;
+}
+.chart-segment {
+    flex: none;
+    width: 32px;
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    border-bottom: 2px solid var(--bv-field);
+    color: var(--ink);
+    font: inherit;
+    font-size: 12px;
+    line-height: 1;
+    cursor: pointer;
+}
+.chart-segment.pain,
+.chart-segment.missing {
+    color: #ffffff;
+    box-shadow: inset 0 0 0 1.5px var(--bv-field-text);   /* keeps dark colours visible in dark mode */
+}
+.chart-total + .chart-segment { border-radius: 4px 4px 0 0; }
+.chart-segment:last-child { border-bottom: 0; }
+.chart-segment:hover { filter: brightness(1.12); }
+.chart-segment:focus-visible { outline: 3px solid var(--bv-focus); outline-offset: 1px; }
+.chart-region {
+    margin-top: 4px;
+    text-align: center;
+    font-size: 12px;
+}
+.chart-detail {
+    min-height: 4.2em;
+    margin: 10px 0 0;
+    font-size: 13.5px;
+    line-height: 1.4;
 }

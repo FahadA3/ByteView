@@ -10,12 +10,16 @@
 //     GET  /patients/<patient_id>/history   every record, old and current
 //     POST /record/<patient_id>/symptoms    add a change (Dentist: saved;
 //                                           Dental Assistant: staged for review)
-//     GET  /review/staging/queue            staged edits (Dentist only)
+//     GET  /record/<patient_id>/staged      this patient's staged edits, reviewed or not
+//     GET  /review/staging/queue            every staged edit (Dentist only)
+//     POST /review/<edit_id>/approve|reject decide on a staged edit (Dentist only)
 //
 // The 3D mouth (mouth3d.js) does the picking; this file listens for its
 // 'mouth-selection' event and colours the teeth through window.byteviewMouth.
 
 import { toothName, STATUS_STYLE, SELECTED_COLOR } from './mouth3d.js';
+import { renderSymptomChart } from './symptomChart.js';
+import { setupPager, showPager, validPage } from './pager.js';
 
 
 // ---------------------------------------------------------------------------
@@ -26,7 +30,8 @@ const STATUS_RULES = [
     // MISS only exists once sql/migrations/002_missing_tooth_symptom.sql has been run
     { status: 'missing', codes: ['MISS'] },
     { status: 'damaged', codes: ['CARS', 'FRAC', 'LOST', 'LOOS', 'SWEL'], gumDecayAtLeast: 7 },
-    { status: 'plaque',  codes: ['DISC', 'GING', 'BLED', 'POCK', 'SENS', 'TACH', 'PAIN'], gumDecayAtLeast: 3 },
+    { status: 'pain',    codes: ['SENS', 'TACH', 'PAIN'] },
+    { status: 'plaque',  codes: ['DISC', 'GING', 'BLED', 'POCK'], gumDecayAtLeast: 3 },
 ];
 // Symptoms about the mouth as a whole rather than one tooth (grouped separately in the form)
 const WHOLE_MOUTH_CODES = ['BADB', 'DRYM', 'JAWP'];
@@ -52,6 +57,9 @@ const SYMPTOM_ALIASES = {
 
 const CLINICAL_ROLES = ['Dentist', 'Dental Assistant'];
 const PAGE_SIZE = 10;               // patients shown in the list at a time
+const PATIENT_LIMIT = 200;          // the most /patients/search returns
+const QUEUE_PAGE_SIZE = 3;
+const HISTORY_PAGE_SIZE = 5;
 const PANELS_KEY = 'byteview-panels';
 const PATIENT_KEY = 'byteview-patient';
 
@@ -66,11 +74,16 @@ const state = {
     patients: [],               // everything /patients/search returned
     shown: [],                  // the patients the list is showing (all pages)
     page: 0,                    // which page of 10 is on screen
+    queuePage: 0,
+    historyPage: 0,
     patient: null,
     records: [],                // current records (one per tooth, null = whole mouth)
     history: [],                // all records, old and current
     pending: [],                // staged edits for this patient, waiting for review
-    myStaged: {},               // patient_id -> edits this assistant staged this session
+    reviewed: [],               // staged edits for this patient, approved or rejected
+    queue: [],                  // staged edits for every patient (Dentist only)
+    rejecting: null,            // the staged edit the reject dialog is open for
+    editing: null,              // the staged edit the change dialog is open for (null = a new change)
     selection: { teeth: [], wholeMouth: false },
     loadToken: 0,
 };
@@ -228,13 +241,13 @@ function setupPanels() {
 function renderLegend() {
     const rulesText = (status) => {
         const rule = STATUS_RULES.find((r) => r.status === status);
-        if (!rule) return 'No symptoms recorded, or gum decay below the plaque threshold.';
+        if (!rule) return 'No symptoms recorded, or gum decay below the gums & plaque threshold.';
         const names = rule.codes.map((c) => state.symptoms.has(c) ? symptomName(c) : c);
         return 'Any of: ' + names.join(', ') + (rule.gumDecayAtLeast !== undefined ? `; or gum decay ≥ ${rule.gumDecayAtLeast}` : '');
     };
     const legend = $('legend');
     put(legend, 
-        ...['healthy', 'plaque', 'damaged', 'missing'].map((s) =>
+        ...['healthy', 'plaque', 'pain', 'damaged', 'missing'].map((s) =>
             el('li', { title: rulesText(s) }, swatch(s), STATUS_STYLE[s].label)),
         el('li', { title: 'Selected teeth keep their colour and get a blue outline.' },
             el('span', { class: 'sw outline', '--sel': SELECTED_COLOR, 'aria-hidden': 'true' }), 'Selected'),
@@ -251,7 +264,7 @@ async function loadPatients() {
     $('patientMeta').textContent = 'Loading patients…';
     try {
         state.patients = await api('/patients/search');
-        showPatients(state.patients, state.patients.length >= 200
+        showPatients(state.patients, state.patients.length >= PATIENT_LIMIT
             ? 'Showing the first 200 patients. Search to find others.' : null);
     } catch (e) {
         $('patientMeta').textContent = '';
@@ -271,23 +284,19 @@ function showPatients(list, note) {
 // Only PAGE_SIZE rows are ever on the page, however many patients there are.
 function renderPatientPage() {
     const list = state.shown;
-    const pages = Math.max(1, Math.ceil(list.length / PAGE_SIZE));
-    state.page = Math.min(Math.max(0, state.page), pages - 1);
+    state.page = validPage(state.page, PAGE_SIZE, list.length);
     const start = state.page * PAGE_SIZE;
     const rows = list.slice(start, start + PAGE_SIZE);
 
     $('patientMeta').textContent = state.listNote || `${list.length} patient${list.length === 1 ? '' : 's'}`;
-    $('patientPager').hidden = list.length <= PAGE_SIZE;
-    $('pageInfo').textContent = rows.length ? `${start + 1}–${start + rows.length} of ${list.length}` : '';
-    $('pagePrev').disabled = state.page === 0;
-    $('pageNext').disabled = state.page >= pages - 1;
+    showPager($('patientPager'), state.page, PAGE_SIZE, list.length);
 
     put($('patientList'), ...rows.map((p) => el('li', {},
         el('button', {
             type: 'button',
             class: 'patient-row' + (p.is_active === false ? ' inactive' : ''),
             'aria-current': state.patient && state.patient.patient_id === p.patient_id ? 'true' : null,
-            onclick: () => selectPatient(p),
+            onclick: () => { selectPatient(p); leaveQueue(); },
         },
             el('span', { class: 'name' }, fullName(p)),
             el('span', { class: 'meta' }, `ID ${p.patient_id} · Born ${formatDob(p.dob)}${p.is_active === false ? ' · Inactive' : ''}`),
@@ -310,7 +319,7 @@ async function searchPatients(event) {
     if (name) {
         const words = name.split(/\s+/);
         let matches = list.filter((p) => words.every((w) => fullName(p).toLowerCase().includes(w)));
-        if (!matches.length && !idText && state.patients.length >= 200) {
+        if (!matches.length && !idText && state.patients.length >= PATIENT_LIMIT) {
             // The server only matches whole first/last names (they are stored hashed).
             const q = words.length > 1
                 ? [`first_name=${encodeURIComponent(words[0])}&last_name=${encodeURIComponent(words.slice(1).join(' '))}`]
@@ -332,7 +341,8 @@ async function selectPatient(p) {
     renderPatientPage();
     $('mouthPatient').textContent = `${fullName(p)} · ID ${p.patient_id}`;
     if (mouth) mouth.clearSelection();
-    state.records = []; state.history = []; state.pending = [];
+    state.records = []; state.history = []; state.pending = []; state.reviewed = [];
+    state.historyPage = 0;
     renderDetails();
     $('patientCard').querySelector('.hint')?.replaceWith(el('p', { class: 'hint' }, 'Loading records…'));
     await loadPatientData();
@@ -342,19 +352,17 @@ async function loadPatientData() {
     const p = state.patient;
     if (!p) return;
     const token = ++state.loadToken;                   // ignore answers for a patient we've left
-    const isDentist = state.me.role === 'Dentist';
     try {
-        const [records, history, queue] = await Promise.all([
+        const [records, history, stagedEdits] = await Promise.all([
             api(`/record/${p.patient_id}`),
             api(`/patients/${p.patient_id}/history`),
-            isDentist ? api('/review/staging/queue').catch(() => []) : Promise.resolve(null),
+            api(`/record/${p.patient_id}/staged`),
         ]);
         if (token !== state.loadToken) return;
         state.records = records;
         state.history = history;
-        state.pending = queue
-            ? queue.filter((e) => e.patient_id === p.patient_id)
-            : (state.myStaged[p.patient_id] || []);
+        state.pending = stagedEdits.filter((e) => e.status === 'Staged');
+        state.reviewed = stagedEdits.filter((e) => e.status !== 'Staged');
         state.loadError = null;
     } catch (e) {
         if (token !== state.loadToken) return;
@@ -384,12 +392,151 @@ function paintMouth() {
 
 
 // ---------------------------------------------------------------------------
+// Staging queue (Dentist only)
+// ---------------------------------------------------------------------------
+function isDentist() { return state.me?.role === 'Dentist'; }
+
+function showRightView(view) {
+    $('queueView').hidden = view !== 'queue';
+    $('detailsView').hidden = view !== 'details';
+    $('symptomChart').hidden = view !== 'chart';
+    $('showQueueBtn').setAttribute('aria-pressed', String(view === 'queue'));
+    $('showDetailsBtn').setAttribute('aria-pressed', String(view === 'details'));
+    $('showChartBtn').setAttribute('aria-pressed', String(view === 'chart'));
+}
+
+function leaveQueue() {
+    if (!$('queueView').hidden) showRightView('details');
+}
+
+async function setupQueue() {
+    $('viewTabs').hidden = false;
+    $('showQueueBtn').addEventListener('click', () => showRightView('queue'));
+    $('showDetailsBtn').addEventListener('click', () => showRightView('details'));
+    $('showChartBtn').addEventListener('click', () => showRightView('chart'));
+    $('rejectForm').addEventListener('submit', submitRejection);
+    window.addEventListener('focus', loadQueue);      // pick up changes staged while away
+    showRightView('queue');
+    await loadQueue();
+}
+
+async function loadQueue() {
+    try {
+        state.queue = await api('/review/staging/queue');
+        const hasNewPatient = state.queue.some((edit) => !state.patients.some((p) => p.patient_id === edit.patient_id));
+        const listIsComplete = state.patients.length < PATIENT_LIMIT;
+        if (hasNewPatient && listIsComplete) await loadPatients();   // an assistant added them while this page was open
+        renderQueue();
+    } catch (e) {
+        $('queueMessage').textContent = 'Could not load the staging queue: ' + e.message;
+    }
+}
+
+function renderQueue() {
+    const count = state.queue.length;
+    $('showQueueBtn').textContent = `Queue (${count})`;
+    $('queueMessage').textContent = count
+        ? 'Changes staged by dental assistants, oldest first.'
+        : 'Nothing is waiting for review.';
+
+    state.queuePage = validPage(state.queuePage, QUEUE_PAGE_SIZE, count);
+    const start = state.queuePage * QUEUE_PAGE_SIZE;
+    put($('queueList'), state.queue.slice(start, start + QUEUE_PAGE_SIZE).map(queueCard));
+    showPager($('queuePager'), state.queuePage, QUEUE_PAGE_SIZE, count);
+}
+
+function queueCard(edit) {
+    const current = edit.current_record;
+
+    return el('li', { class: 'queue-card' },
+        el('p', { class: 'queue-title' }, fullName(edit.patient)),
+        el('p', {}, targetLabel(edit.tooth_number)),
+        el('p', { class: 'queue-meta' }, `Staged by ${edit.staged_by}, ${formatTime(edit.timestamp)}`),
+        edit.editor ? el('p', { class: 'queue-meta' }, `Edited by ${edit.editor}`) : null,
+        el('h4', {}, 'Current record'),
+        current ? recordDetails(current) : el('p', {}, 'Nothing recorded.'),
+        el('h4', {}, 'Proposed record'),
+        recordDetails(edit.edit_payload),
+        el('div', { class: 'queue-actions' },
+            el('button', { type: 'button', class: 'confirmbtn secondary', onclick: () => showInMouth(edit) }, 'Show'),
+            el('button', { type: 'button', class: 'confirmbtn secondary', onclick: () => openEditDialog(edit) }, 'Edit'),
+            el('button', { type: 'button', class: 'confirmbtn secondary', onclick: () => openRejectDialog(edit) }, 'Reject'),
+            el('button', { type: 'button', class: 'confirmbtn secondary', onclick: () => reviewChange(edit, 'approve') }, 'Approve'),
+        ),
+    );
+}
+
+async function showInMouth(edit) {
+    if (state.patient?.patient_id !== edit.patient_id) await selectPatient(edit.patient);
+    if (!mouth) return;
+    if (edit.tooth_number === null) mouth.selectWholeMouth(true);
+    else mouth.selectTeeth([edit.tooth_number]);
+}
+
+function openEditDialog(edit) {
+    state.editing = edit;
+    $('changeTitle').textContent = 'Edit staged change';
+    put($('changeTarget'),
+        targetLabel(edit.tooth_number),
+        el('span', { class: 'hint' }, `  ·  ${fullName(edit.patient)}`));
+    $('changeMode').textContent = `Starts with what ${edit.staged_by} proposed. Change what you need.`;
+    $('mergeChoice').hidden = true;
+    $('roleNote').textContent = 'This updates the proposal. It stays in the queue until you approve or reject it.';
+    fillChangeForm(edit.edit_payload);
+    $('changeDialog').showModal();
+}
+
+async function saveEditedChange(body) {
+    const edit = state.editing;
+    $('saveChangeBtn').disabled = true;
+    try {
+        await api(`/review/${edit.edit_id}`, { method: 'PUT', body });
+    } catch (e) {
+        $('changeError').textContent = 'Could not save the edit: ' + e.message;
+        $('saveChangeBtn').disabled = false;
+        return;
+    }
+    $('changeDialog').close();
+    await Promise.all([loadQueue(), loadPatientData()]);
+    $('queueMessage').textContent = `Edited: ${targetLabel(edit.tooth_number)}. Approve it when you are ready.`;
+}
+
+function openRejectDialog(edit) {
+    state.rejecting = edit;
+    $('rejectTarget').textContent = targetLabel(edit.tooth_number);
+    $('rejectReason').value = '';
+    $('rejectDialog').showModal();
+    $('rejectReason').focus();
+}
+
+function submitRejection(event) {
+    event.preventDefault();
+    const reason = $('rejectReason').value.trim() || null;
+    $('rejectDialog').close();
+    reviewChange(state.rejecting, 'reject', { reason });
+}
+
+async function reviewChange(edit, decision, body = {}) {
+    $('queueList').querySelectorAll('button').forEach((button) => { button.disabled = true; });
+    let message = `${decision === 'approve' ? 'Approved' : 'Rejected'}: ${targetLabel(edit.tooth_number)}.`;
+    try {
+        await api(`/review/${edit.edit_id}/${decision}`, { method: 'POST', body });
+    } catch (e) {
+        message = `Could not ${decision} the change: ${e.message}`;
+    }
+    await Promise.all([loadQueue(), loadPatientData()]);
+    $('queueMessage').textContent = message;
+}
+
+
+// ---------------------------------------------------------------------------
 // Details column
 // ---------------------------------------------------------------------------
 function renderDetails() {
     renderPatientCard();
     renderSelection();
     renderHistory();
+    renderSymptomChart($('symptomChart'), state.patient, state.records, statusOf, (teeth) => mouth?.selectTeeth(teeth));
 }
 
 function renderPatientCard() {
@@ -399,7 +546,7 @@ function renderPatientCard() {
         put(card, el('h3', {}, 'Patient'), el('p', { class: 'hint' }, 'Choose a patient from the list.'));
         return;
     }
-    const counts = { plaque: 0, damaged: 0, missing: 0 };
+    const counts = { plaque: 0, pain: 0, damaged: 0, missing: 0 };
     for (const r of state.records) if (r.tooth_number) { const s = statusOf(r); if (s in counts) counts[s]++; }
     const pendingTeeth = new Set(state.pending.map((e) => e.tooth_number ?? 0)).size;
     const whole = currentRecord(null);
@@ -420,7 +567,7 @@ function renderPatientCard() {
                 el('span', { class: 'chip status', '--swatch': swatchOf(s) }, swatch(s), `${n} ${STATUS_STYLE[s].label.toLowerCase()}`)),
             pendingTeeth ? el('span', { class: 'chip status pending', '--swatch': '#ffffff' },
                 el('span', { class: 'sw pending', '--swatch': '#ffffff' }), `${pendingTeeth} pending review`) : null,
-            !state.loadError && !counts.plaque && !counts.damaged && !counts.missing
+            !state.loadError && !counts.plaque && !counts.pain && !counts.damaged && !counts.missing
                 ? el('span', { class: 'chip status', '--swatch': swatchOf('healthy') }, swatch('healthy'), 'No tooth problems on record') : null,
         ),
         whole ? el('div', { class: 'tooth-item', '--swatch': swatchOf(statusOf(whole)), '--sel': 'transparent' },
@@ -488,36 +635,51 @@ function renderHistory() {
     const list = $('historyList');
     const scope = $('historyScope');
     const { teeth, wholeMouth } = state.selection;
-    if (!state.patient) { put(list); scope.textContent = ''; return; }
+    if (!state.patient) { put(list); scope.textContent = ''; $('historyPager').hidden = true; return; }
 
     let entries = [
         ...state.history.map((r) => ({ kind: 'record', tooth: r.tooth_number ?? null, time: r.start_date, r })),
         ...state.pending.map((e) => ({ kind: 'pending', tooth: e.tooth_number ?? null, time: e.timestamp, r: e.edit_payload || {}, e })),
+        ...state.reviewed.filter((e) => e.status === 'Rejected')
+            .map((e) => ({ kind: 'rejected', tooth: e.tooth_number ?? null, time: e.reviewed_at, r: e.edit_payload, e })),
     ];
     if (wholeMouth) { entries = entries.filter((x) => x.tooth === null); scope.textContent = '· whole mouth'; }
     else if (teeth.length) { const set = new Set(teeth); entries = entries.filter((x) => set.has(x.tooth)); scope.textContent = '· ' + (teeth.length === 1 ? `#${teeth[0]}` : `${teeth.length} teeth`); }
     else scope.textContent = '· all teeth';
     entries.sort((a, b) => (parseTime(b.time) || 0) - (parseTime(a.time) || 0));
 
+    state.historyPage = validPage(state.historyPage, HISTORY_PAGE_SIZE, entries.length);
+    showPager($('historyPager'), state.historyPage, HISTORY_PAGE_SIZE, entries.length);
     if (!entries.length) {
         put(list, el('li', {}, el('p', { class: 'hint' }, 'Nothing recorded yet.')));
         return;
     }
-    put(list, ...entries.map((x) => {
+    const start = state.historyPage * HISTORY_PAGE_SIZE;
+    put(list, ...entries.slice(start, start + HISTORY_PAGE_SIZE).map((x) => {
         const s = statusOf(x.r);
         const replaced = x.kind === 'record' && x.r.change_date;
         const who = x.kind === 'record' ? x.r.user_id : x.e.user_id;
-        return el('li', { class: 'h-entry' + (replaced ? ' replaced' : '') + (x.kind === 'pending' ? ' pending' : ''), '--swatch': swatchOf(s) },
+        const review = x.kind === 'rejected' ? x.e : state.reviewed.find((e) => e.edit_id === x.r.edit_id);
+        const edit = review || x.e;
+        const editor = edit?.editor;
+        return el('li', { class: 'h-entry' + (replaced || x.kind === 'rejected' ? ' replaced' : '') + (x.kind === 'pending' ? ' pending' : ''), '--swatch': swatchOf(s) },
             el('div', { class: 'h-top' }, el('span', {}, targetLabel(x.tooth)), el('time', { datetime: x.time || '' }, formatTime(x.time))),
             el('div', { class: 'chips' }, statusChip(s, x.kind === 'pending'),
                 (x.r.symptom_codes || []).map((c) => el('span', { class: 'chip', title: state.symptoms.get(c)?.description || '' }, symptomName(c)))),
             el('p', { class: 'h-meta' },
                 x.kind === 'pending' ? el('span', { class: 'badge pending' }, 'Pending review')
+                    : x.kind === 'rejected' ? el('span', { class: 'badge rejected' }, 'Rejected')
                     : replaced ? el('span', { class: 'badge muted' }, 'Replaced ' + formatTime(x.r.change_date))
                     : el('span', { class: 'badge' }, 'Current'),
                 x.r.gum_decay !== null && x.r.gum_decay !== undefined ? ` · Gum decay ${Number(x.r.gum_decay).toFixed(1)}` : '',
-                who ? ` · ${who === state.me?.id ? 'You' : 'Staff #' + who}` : ''),
+                who && !review ? ` · ${who === state.me?.id ? 'You' : 'Staff #' + who}` : ''),
+            editor && !review ? el('p', { class: 'h-meta' }, `Edited by ${editor}`) : null,
+            review ? el('p', { class: 'h-meta' }, `Staged by ${review.staged_by}${editor ? ` · Edited by ${editor}` : ''} · ${review.status} by ${review.reviewer}`) : null,
+            review?.reject_reason ? el('p', { class: 'reject-reason' }, `Reason: ${review.reject_reason}`) : null,
             x.r.symptom_notes ? el('p', { class: 'h-notes' }, x.r.symptom_notes) : null,
+            editor ? el('div', { class: 'original-change' },
+                el('h4', {}, `Originally proposed by ${edit.staged_by}`),
+                recordDetails(edit.original_payload)) : null,
         );
     }));
 }
@@ -556,6 +718,8 @@ function openChangeDialog() {
     const dlg = $('changeDialog');
     const single = targets.length === 1;
     const current = single ? currentRecord(targets[0]) : null;
+    state.editing = null;
+    $('changeTitle').textContent = isDentist() ? 'Add change' : 'Stage change';
 
     put($('changeTarget'), 
         single ? targetLabel(targets[0]) : `${targets.length} teeth`,
@@ -568,24 +732,27 @@ function openChangeDialog() {
     $('mergeChoice').hidden = single;
     dlg.querySelector('input[name="merge"][value="add"]').checked = true;
 
-    // Fill in the form: the current record for one target, blank for several
-    dlg.querySelectorAll('input[name="symptom"]').forEach((cb) => {
-        cb.checked = !!current?.symptom_codes?.includes(cb.value);
-    });
-    $('gumDecay').value = current && current.gum_decay !== null && current.gum_decay !== undefined ? current.gum_decay : '';
-    $('notes').value = current?.symptom_notes || '';
-    $('changeError').textContent = '';
-    resetQuickEntry();
+    fillChangeForm(current);                          // blank for several teeth
     $('roleNote').textContent = state.me.role === 'Dentist'
         ? 'You are signed in as a dentist: this is saved to the record straight away.'
         : 'You are signed in as a dental assistant: this goes to the dentist’s review queue and shows as pending until it is approved.';
-    $('saveChangeBtn').disabled = false;
     dlg.showModal();
+}
+
+function fillChangeForm(record) {
+    $('changeDialog').querySelectorAll('input[name="symptom"]').forEach((cb) => {
+        cb.checked = !!record?.symptom_codes?.includes(cb.value);
+    });
+    $('gumDecay').value = record?.gum_decay ?? '';
+    $('notes').value = record?.symptom_notes || '';
+    $('changeError').textContent = '';
+    $('saveChangeBtn').disabled = false;
+    resetQuickEntry();
 }
 
 async function saveChange(event) {
     event.preventDefault();
-    const targets = targetsOfSelection();
+    const targets = state.editing ? [state.editing.tooth_number] : targetsOfSelection();
     const dlg = $('changeDialog');
     const error = $('changeError');
     const codes = [...dlg.querySelectorAll('input[name="symptom"]:checked')].map((cb) => cb.value);
@@ -608,6 +775,11 @@ async function saveChange(event) {
         return;
     }
 
+    if (state.editing) {
+        await saveEditedChange({ symptom_codes: codes.length ? codes : null, gum_decay: decay, symptom_notes: notes || null });
+        return;
+    }
+
     const pid = state.patient.patient_id;
     $('saveChangeBtn').disabled = true;
     error.textContent = 'Saving…';
@@ -624,10 +796,7 @@ async function saveChange(event) {
         const body = { tooth_number: t, symptom_codes: c.length ? c : null, gum_decay: d, symptom_notes: n };
         try {
             const result = await api(`/record/${pid}/symptoms`, { method: 'POST', body });
-            if (result && result.status === 'Staged') {
-                staged++;
-                (state.myStaged[pid] ||= []).push(result);
-            }
+            if (result && result.status === 'Staged') staged++;
         } catch (e) {
             failed.push(`${targetLabel(t)}: ${e.message}`);
         }
@@ -911,8 +1080,17 @@ function wireUi() {
     $('searchForm').addEventListener('submit', searchPatients);
     $('searchForm').addEventListener('reset', () => setTimeout(() => showPatients(state.patients), 0));
     $('newPatientBtn').addEventListener('click', openPatientDialog);
-    $('pagePrev').addEventListener('click', () => { state.page--; renderPatientPage(); });
-    $('pageNext').addEventListener('click', () => { state.page++; renderPatientPage(); });
+    setupPager($('patientPager'), (step) => { state.page += step; renderPatientPage(); });
+    setupPager($('queuePager'), (step) => {
+        state.queuePage += step;
+        renderQueue();
+        $('queueView').scrollIntoView();
+    });
+    setupPager($('historyPager'), (step) => {
+        state.historyPage += step;
+        renderHistory();
+        $('historySection').scrollIntoView();
+    });
     $('patientForm').addEventListener('submit', savePatient);
     $('addChangeBtn').addEventListener('click', openChangeDialog);
     $('changeForm').addEventListener('submit', saveChange);
@@ -922,6 +1100,7 @@ function wireUi() {
     document.querySelectorAll('dialog').forEach((d) => d.addEventListener('click', (e) => { if (e.target === d) d.close(); }));
     window.addEventListener('mouth-selection', (e) => {
         state.selection = e.detail;
+        state.historyPage = 0;
         renderSelection();
         renderHistory();
     });
@@ -935,12 +1114,14 @@ async function start() {
     state.me = me;
     put($('userInfo'), me.username || me.email || 'Signed in', el('span', { class: 'role' }, `  ·  ${me.role}`));
 
-    if (!CLINICAL_ROLES.includes(me.role)) {
-        put($('patientList'), el('li', {}, el('p', { class: 'notice' },
-            'Patient records are only available to dentists and dental assistants.')));
-        $('newPatientBtn').hidden = true;
-        $('searchForm').hidden = true;
+    if (me.role === 'Developer') {
+        window.location.href = 'auditLog.html';
         return;
+    }
+    if (me.role === 'Dentist') $('newPatientBtn').remove();    // assistants add new patients
+    if (me.role === 'Dental Assistant') {
+        put($('addChangeBtn'), el('span', {}, 'Stage change'));
+        put($('saveChangeBtn'), el('span', {}, 'Stage change'));
     }
 
     try {
@@ -952,6 +1133,9 @@ async function start() {
     buildSymptomGrid();
     renderLegend();                           // now with symptom names in the tooltips
     await loadPatients();
+    if (isDentist()) {
+        await setupQueue();
+    }
 
     // Come back to the patient you had open before a reload
     let last = null;

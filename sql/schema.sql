@@ -46,6 +46,9 @@ CREATE TABLE staged_edits (
                     CHECK (status IN ('Staged', 'Approved', 'Rejected')),
     reviewed_by INT REFERENCES users(id) ON DELETE RESTRICT,
     reviewed_at TIMESTAMPTZ,
+    reject_reason TEXT CHECK (reject_reason LIKE 'gAAAAA%'),        -- Fernet Encrypted, NULL = no reason given
+    edited_by INT REFERENCES users(id) ON DELETE RESTRICT,          -- NULL = not edited by a dentist
+    original_payload JSONB,                                         -- What the assistant proposed, kept when a dentist edits it
     timestamp TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
 -- Each payload must be a non-empty object.

@@ -32,6 +32,18 @@ def get_record(patient_id):
     return jsonify([record_to_dict(r) for r in records])
 
 
+@bp.route('/<int:patient_id>/staged', methods=['GET'])
+@require_auth
+@require_role('Dentist', 'Dental Assistant')
+def get_staged_edits(patient_id):
+    Patient.query.get_or_404(patient_id)
+    edits = (StagedEdit.query
+             .filter_by(patient_id=patient_id)
+             .order_by(StagedEdit.timestamp.asc())
+             .all())
+    return jsonify([staged_edit_to_dict(e) for e in edits])
+
+
 @bp.route('/<int:patient_id>/symptoms', methods=['POST'])
 @require_auth
 @require_role('Dentist', 'Dental Assistant')

@@ -16,7 +16,7 @@
 //         e.detail.teeth        // e.g. [3, 14, 15], Universal numbers 1-32
 //         e.detail.wholeMouth   // true when the whole mouth is selected
 //     });
-//     byteviewMouth.setToothStatus(14, 'plaque');   // healthy | plaque | damaged | missing
+//     byteviewMouth.setToothStatus(14, 'plaque');   // healthy | plaque | pain | damaged | missing
 //     byteviewMouth.setStatuses({ 3: 'plaque', 14: 'damaged' });   // all teeth at once
 //     byteviewMouth.setPending(14, true);           // staged edit waiting for review (FR-4.1)
 //     byteviewMouth.setPendingTeeth([14, 15]);      // replace the whole pending set
@@ -40,12 +40,14 @@ const SELECTION_LABEL_ID = 'teethSelection';   // the "Selection: ???" box in th
 const LOOK = {
     healthy:  { tint: 0xffffff, glow: 0x000000, glowStrength: 0 },
     plaque:   { tint: 0xffdd55, glow: 0x5a4300, glowStrength: 0.25 },
+    pain:     { tint: 0xb45ad8, glow: 0x4a0f63, glowStrength: 0.3 },
     damaged:  { tint: 0xff5a4f, glow: 0x6a0000, glowStrength: 0.3 },
     missing:  { tint: 0x161616, glow: 0x000000, glowStrength: 0, opacity: 0.45 },
 };
 export const STATUS_STYLE = {
     healthy: { label: 'Healthy', swatch: '#f3efe4' },
-    plaque:  { label: 'Plaque',  swatch: '#f0c232' },
+    plaque:  { label: 'Gums & plaque', swatch: '#f0c232' },
+    pain:    { label: 'Pain',    swatch: '#7a3db8' },
     damaged: { label: 'Damaged', swatch: '#e0473d' },
     missing: { label: 'Missing', swatch: '#1c1c1c' },
 };
@@ -56,6 +58,7 @@ const OUTLINE_SCALE = 1.09;         // outline shell size relative to the tooth
 const HOVER_GLOW = 0.22;            // extra white glow under the mouse
 const SOFT_TISSUE_SELECTED = { tint: 0x8fb0ff, glow: 0x1d4fd6, glowStrength: 0.3 };
 const MAX_JAW_OPEN = 22;           // degrees
+const PULSE_INTERVAL = 50;         // ms between redraws while pending teeth pulse
 
 const VIEWS = {
     // direction from the mouth to the camera (three.js: +Z is the front of the
@@ -105,7 +108,7 @@ function createViewer(host) {
         teeth: new Map(),          // number -> mesh
         softTissue: [],            // gum_upper, gum_lower, tongue
         upperJaw: [], lowerJaw: [],
-        status: new Map(),         // number -> healthy | plaque | damaged | missing
+        status: new Map(),         // number -> healthy | plaque | pain | damaged | missing
         pending: new Set(),
         details: new Map(),        // number -> extra tooltip line (e.g. symptom names)
         selected: new Set(),
@@ -117,6 +120,7 @@ function createViewer(host) {
         jawPivot: null,
         tongue: null,
         needsRender: true,
+        lastPulse: 0,
         tween: null,
     };
 
@@ -242,6 +246,7 @@ function createViewer(host) {
         paintSoftTissue();
         resize();
         setView('front', false);
+        renderer.compile(scene, camera);                   // so the first click does not stall
         announceSelection();                               // "Selection: None"
     }
 
@@ -293,10 +298,14 @@ function createViewer(host) {
         if (mesh.userData.outline) mesh.userData.outline.visible = selected;
         const missing = status === 'missing';
         const opacity = missing ? (selected ? 0.75 : LOOK.missing.opacity) : 1;
-        mat.transparent = opacity < 1 || state.pending.has(n);
+        const transparent = opacity < 1 || state.pending.has(n);
+        if (mat.transparent !== transparent) {
+            mat.transparent = transparent;
+            mat.needsUpdate = true;                        // slow, so only when it really changes
+        }
         mat.opacity = opacity;
+        state.lastPulse = 0;                               // a pending tooth picks its pulse back up right away
         mat.depthWrite = !missing || selected;
-        mat.needsUpdate = true;
         requestRender();
     }
 
@@ -576,7 +585,12 @@ function createViewer(host) {
         camera.aspect = w / h;
         camera.updateProjectionMatrix();
         refit();
-        requestRender();
+        draw();                                            // resizing blanks the canvas, so refill it now
+    }
+
+    function draw() {
+        state.needsRender = false;
+        renderer.render(scene, camera);
     }
 
     // Keep the mouth framed after a resize or jaw change, unless the user has
@@ -595,7 +609,8 @@ function createViewer(host) {
         requestAnimationFrame(frame);
         if (state.tween) { stepTween(now); state.needsRender = true; }
         else controls.update();                            // damping; fires 'change' while moving
-        if (state.pending.size) {
+        if (state.pending.size && now - state.lastPulse >= PULSE_INTERVAL) {
+            state.lastPulse = now;
             const pulse = 0.55 + 0.4 * (0.5 + 0.5 * Math.sin(now / 260));
             state.pending.forEach((n) => {
                 const mesh = state.teeth.get(n);
@@ -603,10 +618,7 @@ function createViewer(host) {
             });
             state.needsRender = true;
         }
-        if (state.needsRender) {
-            state.needsRender = false;
-            renderer.render(scene, camera);
-        }
+        if (state.needsRender) draw();
     }
     requestAnimationFrame(frame);
 

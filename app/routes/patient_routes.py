@@ -41,7 +41,7 @@ def search():
 
 @bp.route('/register', methods=['POST'])
 @require_auth
-@require_role(*CLINICAL_ROLES)
+@require_role('Dental Assistant')
 def register():
     data = request.get_json(silent=True) or {}
     first_name = data.get('first_name')
