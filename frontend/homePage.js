@@ -1118,6 +1118,7 @@ async function start() {
         window.location.href = 'auditLog.html';
         return;
     }
+    $('workspace').style.visibility = 'visible';
     if (me.role === 'Dentist') $('newPatientBtn').remove();    // assistants add new patients
     if (me.role === 'Dental Assistant') {
         put($('addChangeBtn'), el('span', {}, 'Stage change'));
