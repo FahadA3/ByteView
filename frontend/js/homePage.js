@@ -27,7 +27,7 @@ import { setupPager, showPager, validPage } from './pager.js';
 // rule that matches wins, so the most serious status goes first.
 // ---------------------------------------------------------------------------
 const STATUS_RULES = [
-    // MISS only exists once sql/migrations/002_missing_tooth_symptom.sql has been run
+    // MISS only exists once database/migrations/002_missing_tooth_symptom.sql has been run
     { status: 'missing', codes: ['MISS'] },
     { status: 'damaged', codes: ['CARS', 'FRAC', 'LOST', 'LOOS', 'SWEL'], gumDecayAtLeast: 7 },
     { status: 'pain',    codes: ['SENS', 'TACH', 'PAIN'] },

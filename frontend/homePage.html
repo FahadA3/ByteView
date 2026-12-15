@@ -6,10 +6,10 @@
     <title>ByteView</title>
 
     <!--ByteView theme (same as the sign-in pages) + main page layout + 3D mouth-->
-    <link rel="stylesheet" href="byteview.css">
-    <link rel="stylesheet" href="byteview-app.css">
-    <link rel="stylesheet" href="mouth3d.css">
-    <script src="byteview.js"></script>
+    <link rel="stylesheet" href="css/byteview.css">
+    <link rel="stylesheet" href="css/byteview-app.css">
+    <link rel="stylesheet" href="css/mouth3d.css">
+    <script src="js/byteview.js"></script>
 
     <script type="importmap">
         {
@@ -24,7 +24,7 @@
 
     <!--Top bar: name tab, signed-in user, sign out (the light/dark switch is added by byteview.js)-->
     <header class="app-bar">
-        <div class="app-tab"><img class="logo" src="byte_view_logo.png" alt="">ByteView</div>
+        <div class="app-tab"><img class="logo" src="assets/byte_view_logo.png" alt="">ByteView</div>
         <div class="app-strip">
             <span class="app-user" id="userInfo">Signing in…</span>
             <button type="button" class="confirmbtn secondary" id="signOutBtn">Sign out</button>
@@ -268,8 +268,8 @@
     </dialog>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="auth.js"></script>
-<script type="module" src="mouth3d.js"></script>
-<script type="module" src="homePage.js"></script>
+<script src="js/auth.js"></script>
+<script type="module" src="js/mouth3d.js"></script>
+<script type="module" src="js/homePage.js"></script>
 </body>
 </html>

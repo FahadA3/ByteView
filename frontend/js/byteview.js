@@ -1,13 +1,12 @@
 // ByteView theme
 // Load this in <head> on every ByteView page, before the page's own scripts:
-//     <script src="byteview.js"></script>
+//     <script src="js/byteview.js"></script>
 // It does four things:
 //   1. sets light or dark mode before the page draws (so it never flashes the wrong mode)
 //   2. adds the page backdrop: the logo color filter and the edge ASCII art
 //      (plus circuit lines around the card on sign-in pages: <body class="bv-signin">)
 //   3. adds the light/dark switch in the top right, and remembers the choice
 //   4. draws the ASCII art (edges, and behind the logo if the page has #logoAscii)
-// See BYTEVIEW_STYLE.md for details.
 
 (function () {
     const STORAGE_KEY = 'byteview-theme';

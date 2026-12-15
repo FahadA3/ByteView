@@ -1,8 +1,8 @@
 /* ByteView theme: sign-in layout
    Link this AFTER byteview.css, only on the sign-in pages
    (login, password, mfa), and put class="bv-signin" on <body>:
-       <link rel="stylesheet" href="byteview.css">
-       <link rel="stylesheet" href="byteview-signin.css">
+       <link rel="stylesheet" href="css/byteview.css">
+       <link rel="stylesheet" href="css/byteview-signin.css">
        <body class="bv-signin">
    It adds the centered card with the info panel below it, the circuit
    lines around the card, and the pieces used inside the sign-in steps.

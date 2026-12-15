@@ -1,6 +1,6 @@
 // ByteView 3D mouth viewer
 //
-// Shows the 32-tooth mouth model (models/mouth.glb) in any element with
+// Shows the 32-tooth mouth model (assets/models/mouth.glb) in any element with
 // id="mouthViewer" and lets the user pick teeth, as described in the SDS:
 //     click        select one tooth
 //     Ctrl-click   add or remove a tooth (Cmd-click on a Mac)
@@ -32,7 +32,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
-const MODEL_URL = 'models/mouth.glb';
+const MODEL_URL = 'assets/models/mouth.glb';
 const SELECTION_LABEL_ID = 'teethSelection';   // the "Selection: ???" box in the right column
 
 // Colour code. `tint` multiplies the tooth texture; `swatch` is the colour the
@@ -199,7 +199,7 @@ function createViewer(host) {
         host.classList.add('m3d-failed');                  // hides the toolbars
         overlay.hidden = false;
         overlay.classList.add('m3d-error');
-        overlay.innerHTML = `<img src="teeth/teeth.png" alt="" class="m3d-fallback-img"><br>${message}`;
+        overlay.innerHTML = `<img src="assets/byte_view_logo.png" alt="" class="m3d-fallback-img"><br>${message}`;
     }
 
     // ---- load the model --------------------------------------------------

@@ -5,7 +5,7 @@
      - fields, buttons, error text, the info panel and the light/dark switch
    It sets no page layout, so it works with any layout.
    Sign-in pages also link byteview-signin.css for the centered card.
-   See BYTEVIEW_STYLE.md for how to use it. */
+   The comments in each section below explain how to use it. */
 
 @import url("https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Chakra+Petch:wght@500;600&display=swap");
 
